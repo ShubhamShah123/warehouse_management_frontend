@@ -1,0 +1,175 @@
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,300;0,400;0,700;1,400&display=swap");
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: #1a1a1a;
+}
+
+body {
+  display: block;
+  min-width: 0;
+  color: #e6e6e6;
+  font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.login-container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.login-card {
+  width: 100%;
+  max-width: 480px;
+  text-align: center;
+}
+
+.login-card h1 {
+  margin: 0 0 10px;
+  font-size: 1.9rem;
+  font-weight: 300;
+  letter-spacing: 0.12em;
+  color: #a3a3a3;
+}
+
+.login-card > p {
+  margin: 0 0 56px;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  color: #6b6b6b;
+}
+
+.login-card form {
+  text-align: left;
+}
+
+.form-group {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  margin-bottom: 30px;
+  padding: 0 4px 12px;
+  border-bottom: 1px solid #bdbdbd;
+}
+
+.form-group svg {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  fill: #9a9a9a;
+}
+
+.form-group input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  font: inherit;
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  color: #e6e6e6;
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+.form-group input::placeholder {
+  color: #5f5f5f;
+}
+
+.form-group:focus-within {
+  border-bottom-color: #ffffff;
+}
+
+.form-options {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 80px;
+  margin: 8px 0 36px;
+  font-size: 0.75rem;
+}
+
+.remember {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.remember input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #ffffff;
+}
+
+.forgot-link {
+  font-style: italic;
+  color: #e6e6e6;
+  text-decoration: none;
+}
+
+.forgot-link:hover {
+  text-decoration: underline;
+}
+
+.login-card button {
+  width: 100%;
+  height: 54px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: transparent;
+  border: 2px solid #8e8e8e;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.login-card button:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.login-card button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .login-card h1 {
+    font-size: 1.5rem;
+  }
+
+  .form-group {
+    gap: 20px;
+  }
+
+  .form-options {
+    gap: 32px;
+  }
+}
+
+.login-error {
+  margin: 16px 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: #e07a7a;
+}
+
+.login-card button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

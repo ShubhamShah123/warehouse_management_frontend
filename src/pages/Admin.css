@@ -1,0 +1,43 @@
+.home-container {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.home-container h1 {
+  margin: 0 0 10px;
+  font-size: 1.9rem;
+  font-weight: 300;
+  letter-spacing: 0.12em;
+  color: #a3a3a3;
+}
+
+.home-container p {
+  margin: 0 0 40px;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  color: #6b6b6b;
+}
+
+.home-container button {
+  width: 200px;
+  height: 48px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: transparent;
+  border: 2px solid #8e8e8e;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.home-container button:hover {
+  background: rgba(255, 255, 255, 0.06);
+}

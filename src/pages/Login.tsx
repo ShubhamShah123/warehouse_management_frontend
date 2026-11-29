@@ -40,6 +40,7 @@ function Login() {
       });
 
       const data = await response.json();
+      console.log(data)
 
       if (!response.ok) {
         setError(data.message || data.detail || "Login failed.");
@@ -50,7 +51,24 @@ function Login() {
         { access: data.access, refresh: data.refresh, user: data.user },
         form.remember,
       );
-      navigate("/home", { replace: true });
+      // navigate("/home", { replace: true });
+      switch (data.user.role) {
+      case "ADMIN":
+        navigate("/admin", { replace: true });
+        break;
+
+      case "AUDITOR":
+        navigate("/auditor", { replace: true });
+        break;
+
+      case "TECHNICIAN":
+        navigate("/technician", { replace: true });
+        break;
+
+      default:
+        setError("Invalid user role. Contact the administrator.");
+        return;
+    }
     } catch {
       setError("Could not reach the server. Try again.");
     } finally {

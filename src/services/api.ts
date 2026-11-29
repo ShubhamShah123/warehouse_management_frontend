@@ -9,3 +9,7 @@ export const DASHBOARD_SHUTTLES_URL = `${API_BASE_URL}/warehouse/dashboard/shutt
 export const DASHBOARD_OCCUPANCY_HISTORY_URL = `${API_BASE_URL}/warehouse/dashboard/history`
 
 export const DASHBAORD_PALLETS_LIST_URL = `${API_BASE_URL}/warehouse/dashboard/pallets`
+
+export const AVAILABLE_PALLETS_URL = `${API_BASE_URL}/warehouse/available-pallets`;
+export const AVAILABLE_PRODUCTS_URL = `${API_BASE_URL}/warehouse/products`;
+export const AVAILABLE_LOCATIONS_URL = `${API_BASE_URL}/warehouse/available-locations`;

@@ -62,7 +62,7 @@ function Login() {
     <div className="login-container">
       <div className="login-card">
         <h1>Warehouse Management</h1>
-        <p>Admin Portal</p>
+        <p>Portal</p>
 
         <form>
           <div className="form-group">

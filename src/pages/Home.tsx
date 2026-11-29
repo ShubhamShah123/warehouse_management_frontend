@@ -1,27 +1,1279 @@
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { clearSession, getSession } from "../services/auth";
+import {
+	DASHBOARD_SUMMARY_URL,
+	DASHBOARD_LOCATIONS_URL,
+	DASHBOARD_SHUTTLES_URL,
+	DASHBOARD_OCCUPANCY_HISTORY_URL,
+	DASHBAORD_PALLETS_LIST_URL
+} from "../services/api";
 import "./Home.css";
 
+const columns = ["A", "B", "C", "D", "E"];
+const rows = [1, 2, 3, 4, 5];
+const TRANSFER_POINT = "A1";
+const STORAGE_TOTAL = 24;
+
+// Pie chart geometry
+const PIE_CENTER = 130;
+const PIE_RADIUS = 120;
+const OCCUPIED_COLOR = "#e06666";
+const FREE_COLOR = "#4caf7d";
+
+// Occupancy history line chart geometry
+const CHART_W = 400;
+const CHART_H = 240;
+const CHART_PAD = { top: 14, right: 16, bottom: 30, left: 34 };
+
+interface DashboardSummary {
+	date: string;
+	total_storage_locations: number;
+	occupied_locations: number;
+	free_locations: number;
+	occupied_percentage: number;
+}
+
+interface Pallet {
+	id: number;
+	pallet_number: string;
+	barcode: string;
+	product_name: string;
+	quantity: number;
+}
+
+interface WarehouseLocation {
+	id: number;
+	code: string;
+	row: number;
+	column: number;
+	location_type: "TRANSFER" | "STORAGE";
+	is_occupied: boolean;
+	pallet: Pallet | null;
+}
+
+interface CellDetails {
+	date: string;
+	location: Omit<WarehouseLocation, "pallet">;
+	pallet: Pallet | null;
+}
+
+interface Shuttle {
+	id: number;
+	shuttle_number: string;
+	status: string;
+	battery_percentage: number;
+	updated_at: string;
+}
+
+interface OccupancyHistoryPoint {
+	date: string;
+	occupied_locations: number;
+	free_locations: number;
+	occupied_percentage: number;
+}
+
+interface OccupancyHistory {
+	requested_days: number;
+	total_locations: number;
+	history_data: OccupancyHistoryPoint[];
+}
+
+interface PalletListItem {
+	id: number;
+	pallet_number: string;
+}
+
+interface PalletDetails {
+	date: string;
+	id: number;
+	pallet_number: string;
+	product_name: string;
+	barcode: string;
+	quantity: number;
+	capacity: number;
+	is_occupied: boolean;
+	location: {
+		id: number;
+		code: string;
+		row: number;
+		column: number;
+	} | null;
+}
+
+type ModalType = "cell" | "shuttle" | "pallet";
+
+const formatDate = (dateStr?: string): string => {
+	if (!dateStr) return "--";
+
+	const [year, month, day] = dateStr.split("-").map(Number);
+	if (!year || !month || !day) return "--";
+
+	const getSuffix = (d: number) => {
+		if (d >= 11 && d <= 13) return "th";
+		switch (d % 10) {
+			case 1: return "st";
+			case 2: return "nd";
+			case 3: return "rd";
+			default: return "th";
+		}
+	};
+
+	const monthName = new Date(year, month - 1, day).toLocaleString("en-GB", {
+		month: "long",
+	});
+
+	return `${day}${getSuffix(day)} ${monthName}, ${year}`;
+};
+
+const formatDateTime = (iso?: string): string => {
+	if (!iso) return "--";
+
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return "--";
+
+	return d.toLocaleString("en-GB", {
+		day: "numeric",
+		month: "long",
+		year: "numeric",
+		hour: "2-digit",
+		minute: "2-digit",
+	});
+};
+
+const isTokenInvalid = (data: unknown): boolean =>
+	typeof data === "object" &&
+	data !== null &&
+	(data as { code?: string }).code === "token_not_valid";
+
+const formatShortDate = (dateStr: string): string => {
+	const [year, month, day] = dateStr.split("-").map(Number);
+	if (!year || !month || !day) return dateStr;
+
+	return new Date(year, month - 1, day).toLocaleString("en-GB", {
+		day: "numeric",
+		month: "short",
+	});
+};
+
 function Home() {
-  const navigate = useNavigate();
-  const user = getSession()?.user;
+	const navigate = useNavigate();
+	const token = getSession()?.access;
 
-  const handleLogout = () => {
-    clearSession();
-    navigate("/", { replace: true });
-  };
+	// Dashboard data
+	const [summary, setSummary] = useState<DashboardSummary | null>(null);
+	const [locations, setLocations] = useState<WarehouseLocation[]>([]);
 
-  return (
-    <div className="home-container">
-      <h1>
-        Welcome, {user?.first_name} {user?.last_name}
-      </h1>
-      <p>{user?.role}</p>
-      <button type="button" onClick={handleLogout}>
-        Logout
-      </button>
-    </div>
-  );
+	// Cell / shuttle / pallet details modal
+	const [modalOpen, setModalOpen] = useState(false);
+	const [selectedCode, setSelectedCode] = useState("");
+	const [cellDetails, setCellDetails] = useState<CellDetails | null>(null);
+	const [cellLoading, setCellLoading] = useState(false);
+	const [cellError, setCellError] = useState<string | null>(null);
+	const cellRequestRef = useRef(0);
+	const closeBtnRef = useRef<HTMLButtonElement>(null);
+
+	const [shuttles, setShuttles] = useState<Shuttle[]>([]);
+	const [selectedShuttle, setSelectedShuttle] = useState<Shuttle | null>(null);
+	const [modalType, setModalType] = useState<ModalType>("cell");
+
+	// Pallet details
+	const [palletDetails, setPalletDetails] = useState<PalletDetails | null>(null);
+	const [selectedPalletNumber, setSelectedPalletNumber] = useState("");
+
+	// Session timed out modal
+	const [sessionExpired, setSessionExpired] = useState(false);
+
+	// Occupancy history
+	const [history, setHistory] = useState<OccupancyHistory | null>(null);
+	const [historyDays, setHistoryDays] = useState("7");
+	const [historyLoading, setHistoryLoading] = useState(false);
+
+	// Pie colors
+	const [pieColors] = useState({
+		occupied: OCCUPIED_COLOR,
+		free: FREE_COLOR,
+	});
+
+	// Settings menu
+	const [menuOpen, setMenuOpen] = useState(false);
+	const menuRef = useRef<HTMLDivElement>(null);
+
+	const user = getSession()?.user;
+	const fullName =
+		`${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim() ||
+		user?.username ||
+		"User";
+
+	// Date picker
+	const [selectedDate, setSelectedDate] = useState(
+		new Date().toLocaleDateString("en-CA"),
+	);
+
+	// Pallets
+	const [pallets, setPallets] = useState<PalletListItem[]>([]);
+
+	// Close menu when clicking outside or pressing Escape
+	useEffect(() => {
+		if (!menuOpen) return;
+
+		const handleClick = (e: MouseEvent) => {
+			if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+				setMenuOpen(false);
+			}
+		};
+
+		const handleKey = (e: KeyboardEvent) => {
+			if (e.key === "Escape") setMenuOpen(false);
+		};
+
+		document.addEventListener("mousedown", handleClick);
+		document.addEventListener("keydown", handleKey);
+
+		return () => {
+			document.removeEventListener("mousedown", handleClick);
+			document.removeEventListener("keydown", handleKey);
+		};
+	}, [menuOpen]);
+
+	// Close details modal on Escape
+	useEffect(() => {
+		if (!modalOpen) return;
+
+		const handleKey = (e: KeyboardEvent) => {
+			if (e.key === "Escape") closeModal();
+		};
+
+		document.addEventListener("keydown", handleKey);
+		closeBtnRef.current?.focus();
+
+		return () => document.removeEventListener("keydown", handleKey);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [modalOpen]);
+
+	const handleProfile = () => {
+		setMenuOpen(false);
+		console.log("Profile clicked");
+	};
+
+	const handleLogout = () => {
+		setMenuOpen(false);
+		clearSession();
+		navigate("/", { replace: true });
+	};
+
+	const handleSessionOk = () => {
+		setSessionExpired(false);
+		clearSession();
+		navigate("/", { replace: true });
+	};
+
+	const closeModal = () => {
+		cellRequestRef.current++;
+		setModalOpen(false);
+		setCellLoading(false);
+	};
+
+	const handleShuttleClick = (shuttle: Shuttle) => {
+		cellRequestRef.current++;
+		setCellLoading(false);
+		setCellError(null);
+		setCellDetails(null);
+		setPalletDetails(null);
+		setSelectedShuttle(shuttle);
+		setModalType("shuttle");
+		setModalOpen(true);
+	};
+
+	const handlePalletClick = async (pallet: PalletListItem) => {
+		const requestId = ++cellRequestRef.current;
+		const date = summary?.date ?? selectedDate;
+
+		setSelectedPalletNumber(pallet.pallet_number);
+		setPalletDetails(null);
+		setCellDetails(null);
+		setCellError(null);
+		setCellLoading(true);
+		setModalType("pallet");
+		setModalOpen(true);
+
+		try {
+			const res = await fetch(
+				`${DASHBAORD_PALLETS_LIST_URL}/${pallet.id}?date=${encodeURIComponent(date)}`,
+				{
+					method: "GET",
+					headers: { Authorization: `Bearer ${token}` },
+				},
+			);
+
+			const data = await res.json();
+
+			if (requestId !== cellRequestRef.current) return;
+
+			if (isTokenInvalid(data)) {
+				setModalOpen(false);
+				setSessionExpired(true);
+				return;
+			}
+
+			if (!res.ok) {
+				console.log("Pallet details request failed:", res.status, data);
+				setCellError(
+					`Could not load ${pallet.pallet_number} (error ${res.status}).`,
+				);
+				return;
+			}
+
+			setPalletDetails(data);
+		} catch (error) {
+			if (requestId !== cellRequestRef.current) return;
+			console.log("Could not reach the server:", error);
+			setCellError("Could not reach the server.");
+		} finally {
+			if (requestId === cellRequestRef.current) setCellLoading(false);
+		}
+	};
+
+	const handleCellClick = async (
+		code: string,
+		location?: WarehouseLocation,
+	) => {
+		console.log("Cell clicked:", { id: location?.id, code });
+		if (!location) return;
+
+		const requestId = ++cellRequestRef.current;
+		const date = summary?.date ?? selectedDate;
+
+		setSelectedCode(code);
+		setCellDetails(null);
+		setPalletDetails(null);
+		setCellError(null);
+		setCellLoading(true);
+		setModalType("cell");
+		setModalOpen(true);
+
+		try {
+			const res = await fetch(
+				`${DASHBOARD_LOCATIONS_URL}/${location.id}?date=${encodeURIComponent(date)}`,
+				{
+					method: "GET",
+					headers: { Authorization: `Bearer ${token}` },
+				},
+			);
+
+			const data = await res.json();
+
+			if (requestId !== cellRequestRef.current) return;
+
+			if (isTokenInvalid(data)) {
+				setModalOpen(false);
+				setSessionExpired(true);
+				return;
+			}
+
+			if (!res.ok) {
+				console.log("Cell details request failed:", res.status, data);
+				setCellError(`Could not load ${code} (error ${res.status}).`);
+				return;
+			}
+
+			setCellDetails(data);
+		} catch (error) {
+			if (requestId !== cellRequestRef.current) return;
+			console.log("Could not reach the server:", error);
+			setCellError("Could not reach the server.");
+		} finally {
+			if (requestId === cellRequestRef.current) setCellLoading(false);
+		}
+	};
+
+	// Fetch occupancy history using the supplied date
+	const fetchHistory = async (days: string, date: string) => {
+		if (!date) return;
+
+		setHistoryLoading(true);
+
+		try {
+			const res = await fetch(
+				`${DASHBOARD_OCCUPANCY_HISTORY_URL}?days=${encodeURIComponent(days)}&query_date=${encodeURIComponent(date)}`,
+				{
+					method: "GET",
+					headers: { Authorization: `Bearer ${token}` },
+				},
+			);
+
+			const data = await res.json();
+
+			if (isTokenInvalid(data)) {
+				setSessionExpired(true);
+				return;
+			}
+
+			if (res.ok) {
+				setHistory(data);
+			} else {
+				console.log("Occupancy history request failed:", res.status, data);
+			}
+		} catch (error) {
+			console.log("Could not reach the server:", error);
+		} finally {
+			setHistoryLoading(false);
+		}
+	};
+
+	// Fetch summary, locations, shuttles, pallets, and history
+	const fetchSummary = async (date: string) => {
+		if (!date) return;
+
+		const query = `?date=${encodeURIComponent(date)}`;
+		const options = {
+			method: "GET",
+			headers: { Authorization: `Bearer ${token}` },
+		};
+
+		try {
+			const [summaryRes, locationsRes, shuttlesRes, palletsRes] = await Promise.all([
+				fetch(`${DASHBOARD_SUMMARY_URL}${query}`, options),
+				fetch(`${DASHBOARD_LOCATIONS_URL}${query}`, options),
+				fetch(`${DASHBOARD_SHUTTLES_URL}${query}`, options),
+				fetch(`${DASHBAORD_PALLETS_LIST_URL}`, options),
+			]);
+
+			const [summaryData, locationsData, shuttlesData, palletsData] = await Promise.all([
+				summaryRes.json(),
+				locationsRes.json(),
+				shuttlesRes.json(),
+				palletsRes.json()
+			]);
+
+			if (
+				[summaryData, locationsData, shuttlesData, palletsData].some(isTokenInvalid)
+			) {
+				setSessionExpired(true);
+				return;
+			}
+
+			if (palletsRes.ok) {
+				setPallets(palletsData.pallets ?? []);
+			} else {
+				console.log("Pallets request failed:", palletsRes.status, palletsData);
+			}
+
+			if (shuttlesRes.ok) {
+				setShuttles(shuttlesData.shuttles ?? []);
+			} else {
+				console.log("Shuttles request failed:", shuttlesRes.status, shuttlesData);
+			}
+
+			if (summaryRes.ok) {
+				setSummary(summaryData);
+			} else {
+				console.log("Summary request failed:", summaryRes.status, summaryData);
+			}
+
+			if (locationsRes.ok) {
+				setLocations(locationsData.locations ?? []);
+			} else {
+				console.log(
+					"Locations request failed:",
+					locationsRes.status,
+					locationsData,
+				);
+			}
+
+			// Important: pass the submitted date directly
+			await fetchHistory(historyDays, date);
+		} catch (error) {
+			console.log("Could not reach the server:", error);
+		}
+	};
+
+	// Load today's data automatically
+	useEffect(() => {
+		fetchSummary(selectedDate);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
+
+	const handleDateSubmit = () => {
+		fetchSummary(selectedDate);
+	};
+
+	// Counts
+	const totalLocations = Number(summary?.total_storage_locations ?? 0);
+	const occupiedLocationsCount = Number(summary?.occupied_locations ?? 0);
+	const freeLocationsCount = Number(summary?.free_locations ?? 0);
+
+	const occupiedCount = summary ? occupiedLocationsCount : 0;
+	const freeCount = summary ? freeLocationsCount : STORAGE_TOTAL;
+
+	const locationByCode = new Map(
+		locations.map((loc) => [loc.code, loc]),
+	);
+
+	const storedPalletIds = new Set(
+		locations
+			.filter((loc) => loc.is_occupied && loc.pallet)
+			.map((loc) => loc.pallet!.id),
+	);
+
+	// Pie chart calculations
+	const occupiedFraction =
+		totalLocations > 0
+			? Math.min(1, Math.max(0, occupiedLocationsCount / totalLocations))
+			: 0;
+
+	const occupiedAngle = occupiedFraction * 2 * Math.PI;
+
+	const endX = PIE_CENTER + PIE_RADIUS * Math.sin(occupiedAngle);
+	const endY = PIE_CENTER - PIE_RADIUS * Math.cos(occupiedAngle);
+	const largeArc = occupiedAngle > Math.PI ? 1 : 0;
+
+	const occupiedSlicePath = `M ${PIE_CENTER} ${PIE_CENTER} L ${PIE_CENTER} ${
+		PIE_CENTER - PIE_RADIUS
+	} A ${PIE_RADIUS} ${PIE_RADIUS} 0 ${largeArc} 1 ${endX} ${endY} Z`;
+
+	const occupiedPct = Math.round(occupiedFraction * 100);
+	const freePct = totalLocations > 0 ? 100 - occupiedPct : 0;
+
+	// Occupancy history line chart calculations
+	const historyPoints = history?.history_data ?? [];
+	const plotW = CHART_W - CHART_PAD.left - CHART_PAD.right;
+	const plotH = CHART_H - CHART_PAD.top - CHART_PAD.bottom;
+
+	const yMax = Math.max(
+		history?.total_locations ?? STORAGE_TOTAL,
+		...historyPoints.map((p) =>
+			Math.max(p.occupied_locations, p.free_locations),
+		),
+		1,
+	);
+
+	const xAt = (i: number) =>
+		historyPoints.length > 1
+			? CHART_PAD.left + (i * plotW) / (historyPoints.length - 1)
+			: CHART_PAD.left + plotW / 2;
+
+	const yAt = (value: number) =>
+		CHART_PAD.top + plotH - (value / yMax) * plotH;
+
+	const yTicks = [0, 1, 2, 3, 4].map((i) =>
+		Math.round((yMax * i) / 4),
+	);
+
+	const labelStep = Math.max(1, Math.ceil(historyPoints.length / 7));
+	const dotRadius = historyPoints.length > 20 ? 2 : 3.5;
+
+	const linePoints = (
+		key: "occupied_locations" | "free_locations",
+	) =>
+		historyPoints
+			.map((p, i) => `${xAt(i)},${yAt(p[key])}`)
+			.join(" ");
+
+	// Pallet quantity bar width
+	const palletFillPct =
+		palletDetails && palletDetails.capacity > 0
+			? Math.min(100, (palletDetails.quantity / palletDetails.capacity) * 100)
+			: 0;
+
+	return (
+		<div className="dash-shell">
+			<div className="dash-main">
+				<header className="topbar">
+					<div className="topbar-left">
+						<div className="menu-wrap" ref={menuRef}>
+							<button
+								type="button"
+								className={menuOpen ? "icon-btn icon-btn-open" : "icon-btn"}
+								aria-label="Settings"
+								aria-haspopup="menu"
+								aria-expanded={menuOpen}
+								onClick={() => setMenuOpen((open) => !open)}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<path d="M9.96 4.89 L10.44 2.12 L13.56 2.12 L14.04 4.89 L15.59 5.53 L17.88 3.91 L20.09 6.12 L18.47 8.41 L19.11 9.96 L21.88 10.44 L21.88 13.56 L19.11 14.04 L18.47 15.59 L20.09 17.88 L17.88 20.09 L15.59 18.47 L14.04 19.11 L13.56 21.88 L10.44 21.88 L9.96 19.11 L8.41 18.47 L6.12 20.09 L3.91 17.88 L5.53 15.59 L4.89 14.04 L2.12 13.56 L2.12 10.44 L4.89 9.96 L5.53 8.41 L3.91 6.12 L6.12 3.91 L8.41 5.53 Z" />
+									<circle cx="12" cy="12" r="3" />
+								</svg>
+							</button>
+
+							{menuOpen && (
+								<div className="dropdown" role="menu">
+									<div className="dropdown-user">
+										<strong>{fullName}</strong>
+										<span>{user?.role}</span>
+									</div>
+
+									<button
+										type="button"
+										role="menuitem"
+										className="dropdown-item"
+										onClick={handleProfile}
+									>
+										Profile
+									</button>
+
+									<button
+										type="button"
+										role="menuitem"
+										className="dropdown-item dropdown-item-last"
+										onClick={handleLogout}
+									>
+										Logout
+									</button>
+								</div>
+							)}
+						</div>
+
+						<button type="button" className="icon-btn" aria-label="Notifications">
+							<svg viewBox="0 0 24 24">
+								<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4l2-2zM10 21h4" />
+							</svg>
+						</button>
+
+						<button type="button" className="icon-btn" aria-label="Fullscreen">
+							<svg viewBox="0 0 24 24">
+								<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+							</svg>
+						</button>
+					</div>
+				</header>
+
+				<section className="stats">
+					<div className="card period-card">
+						<label htmlFor="period">Time Period</label>
+						<input
+							type="date"
+							id="period"
+							value={selectedDate}
+							onChange={(e) => setSelectedDate(e.target.value)}
+						/>
+						<button type="button" onClick={handleDateSubmit}>
+							Submit
+						</button>
+					</div>
+
+					<div className="card stat">
+						<div className="stat-item">
+							<strong>{summary?.total_storage_locations ?? "--"}</strong>
+							<span>Total Storage Locations</span>
+						</div>
+					</div>
+
+					<div className="card stat">
+						<div className="stat-item">
+							<strong>{summary?.occupied_locations ?? "--"}</strong>
+							<span>Occupied Locations</span>
+						</div>
+					</div>
+
+					<div className="card stat">
+						<div className="stat-item">
+							<strong>{summary?.free_locations ?? "--"}</strong>
+							<span>Free Locations</span>
+						</div>
+					</div>
+
+					<div className="card stat">
+						<div className="stat-item">
+							<strong>{occupiedPct}%</strong>
+							<span>Occupancy Percentage</span>
+						</div>
+					</div>
+				</section>
+
+				<section className="grid">
+					<div className="card usage">
+						<div className="card-head">
+							<h2>Storage usage</h2>
+						</div>
+
+						<div className="usage-body">
+							<div className="pie-wrap">
+								<svg
+									viewBox="0 0 260 260"
+									preserveAspectRatio="xMidYMid meet"
+									className="pie"
+									role="img"
+									aria-label={`Occupied ${occupiedLocationsCount} of ${totalLocations} locations`}
+								>
+									<circle
+										cx={PIE_CENTER}
+										cy={PIE_CENTER}
+										r={PIE_RADIUS}
+										style={{ fill: pieColors.free }}
+									/>
+
+									{occupiedFraction >= 1 ? (
+										<circle
+											cx={PIE_CENTER}
+											cy={PIE_CENTER}
+											r={PIE_RADIUS}
+											style={{ fill: pieColors.occupied }}
+										/>
+									) : occupiedFraction > 0 ? (
+										<path
+											d={occupiedSlicePath}
+											style={{ fill: pieColors.occupied }}
+										/>
+									) : null}
+								</svg>
+							</div>
+
+							<div className="usage-foot">
+								<div>
+									<span>
+										<i className="swatch swatch-free" /> Free
+									</span>
+									<strong>
+										{summary
+											? `Shelves ${freeLocationsCount} (${freePct}%)`
+											: "Shelves --"}
+									</strong>
+								</div>
+
+								<div>
+									<span>
+										<i className="swatch swatch-occupied" /> Occupied
+									</span>
+									<strong>
+										{summary
+											? `Shelves ${occupiedLocationsCount} (${occupiedPct}%)`
+											: "Shelves --"}
+									</strong>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<div className="card overview">
+						<div className="card-head card-head-split">
+							<span className="map-summary">
+								Free {freeCount} · Occupied {occupiedCount}
+							</span>
+							<h2>Data For: {formatDate(summary?.date)}</h2>
+							<h2>Warehouse Map</h2>
+						</div>
+
+						<div className="overview-body">
+							<div className="map-grid" role="group" aria-label="Warehouse floor">
+								<span />
+
+								{columns.map((col) => (
+									<span className="map-axis" key={col}>
+										{col}
+									</span>
+								))}
+
+								{rows.map((row) => (
+									<Fragment key={row}>
+										<span className="map-axis">{row}</span>
+
+										{columns.map((col) => {
+											const id = `${col}${row}`;
+											const location = locationByCode.get(id);
+											const isTransfer = id === TRANSFER_POINT;
+											const isOccupied = location?.is_occupied ?? false;
+
+											const state = isTransfer
+												? "transfer"
+												: isOccupied
+													? "occupied"
+													: "free";
+
+											const statusText = isTransfer
+												? "Transfer"
+												: isOccupied
+													? "Occupied"
+													: "Free";
+
+											const tooltip = location?.pallet
+												? `${location.pallet.product_name} (${location.pallet.pallet_number}) · Qty ${location.pallet.quantity}`
+												: `${id}`;
+
+											return (
+												<button
+													type="button"
+													className={`map-cell map-cell-${state}`}
+													key={id}
+													title={tooltip}
+													aria-label={`${id}: ${statusText}`}
+													disabled={isTransfer}
+													onClick={() => handleCellClick(id, location)}
+												>
+													<strong>{id}</strong>
+													<span>{statusText}</span>
+												</button>
+											);
+										})}
+									</Fragment>
+								))}
+							</div>
+
+							<div className="overview-legend">
+								<span>
+									<i className="swatch swatch-free" /> Free
+								</span>
+								<span>
+									<i className="swatch swatch-occupied" /> Occupied
+								</span>
+								<span>
+									<i className="swatch swatch-transfer" /> Transfer point (A1)
+								</span>
+							</div>
+						</div>
+					</div>
+
+					<div className="card sellers">
+						<div className="card-head">
+							<h2>Shuttle Information</h2>
+						</div>
+
+						<ul className="shuttle-list">
+							{shuttles.length === 0 ? (
+								<li className="shuttle-empty">No shuttles found.</li>
+							) : (
+								shuttles.map((shuttle) => (
+									<li key={shuttle.id}>
+										<button
+											type="button"
+											className="shuttle-btn"
+											onClick={() => handleShuttleClick(shuttle)}
+										>
+											<div>
+												<strong>{shuttle.shuttle_number}</strong>
+												<span>{shuttle.status}</span>
+											</div>
+											<div className="shuttle-battery">
+												<strong>{shuttle.battery_percentage}%</strong>
+												<span>Battery</span>
+											</div>
+										</button>
+									</li>
+								))
+							)}
+						</ul>
+					</div>
+
+					<div className="card inventory">
+						<div className="card-head">
+							<h2>Occupancy History</h2>
+						</div>
+
+						<div className="chart-body">
+							<div className="chart-legend">
+								<span>
+									<i
+										className="swatch swatch-line"
+										style={{ background: OCCUPIED_COLOR }}
+									/>{" "}
+									Occupied
+								</span>
+								<span>
+									<i
+										className="swatch swatch-line"
+										style={{ background: FREE_COLOR }}
+									/>{" "}
+									Free
+								</span>
+							</div>
+
+							{historyPoints.length === 0 ? (
+								<p className="chart-empty">
+									{historyLoading ? "Loading..." : "No history data."}
+								</p>
+							) : (
+								<svg
+									viewBox={`0 0 ${CHART_W} ${CHART_H}`}
+									preserveAspectRatio="xMidYMid meet"
+									className="line-chart"
+									role="img"
+									aria-label={`Occupied and free locations over the last ${historyPoints.length} days`}
+								>
+									{yTicks.map((tick, i) => (
+										<g key={i}>
+											<line
+												x1={CHART_PAD.left}
+												x2={CHART_W - CHART_PAD.right}
+												y1={yAt(tick)}
+												y2={yAt(tick)}
+												stroke="#2c2c2c"
+											/>
+											<text
+												x={CHART_PAD.left - 6}
+												y={yAt(tick)}
+												textAnchor="end"
+												dominantBaseline="middle"
+												fontSize="10"
+												fill="#8a8a8a"
+											>
+												{tick}
+											</text>
+										</g>
+									))}
+
+									<line
+										x1={CHART_PAD.left}
+										x2={CHART_PAD.left}
+										y1={CHART_PAD.top}
+										y2={CHART_PAD.top + plotH}
+										stroke="#3a3a3a"
+									/>
+									<line
+										x1={CHART_PAD.left}
+										x2={CHART_W - CHART_PAD.right}
+										y1={CHART_PAD.top + plotH}
+										y2={CHART_PAD.top + plotH}
+										stroke="#3a3a3a"
+									/>
+
+									{historyPoints.map((p, i) =>
+										i % labelStep === 0 ? (
+											<text
+												key={p.date}
+												x={xAt(i)}
+												y={CHART_PAD.top + plotH + 18}
+												textAnchor="middle"
+												fontSize="10"
+												fill="#8a8a8a"
+											>
+												{formatShortDate(p.date)}
+											</text>
+										) : null,
+									)}
+
+									<polyline
+										points={linePoints("free_locations")}
+										fill="none"
+										stroke={FREE_COLOR}
+										strokeWidth={2}
+										strokeLinejoin="round"
+										strokeLinecap="round"
+									/>
+									<polyline
+										points={linePoints("occupied_locations")}
+										fill="none"
+										stroke={OCCUPIED_COLOR}
+										strokeWidth={2}
+										strokeLinejoin="round"
+										strokeLinecap="round"
+									/>
+
+									{historyPoints.map((p, i) => (
+										<g key={p.date}>
+											<circle
+												cx={xAt(i)}
+												cy={yAt(p.free_locations)}
+												r={dotRadius}
+												fill={FREE_COLOR}
+											>
+												<title>
+													{`${formatShortDate(p.date)}: ${p.free_locations} free`}
+												</title>
+											</circle>
+											<circle
+												cx={xAt(i)}
+												cy={yAt(p.occupied_locations)}
+												r={dotRadius}
+												fill={OCCUPIED_COLOR}
+											>
+												<title>
+													{`${formatShortDate(p.date)}: ${p.occupied_locations} occupied (${p.occupied_percentage}%)`}
+												</title>
+											</circle>
+										</g>
+									))}
+								</svg>
+							)}
+
+							<div className="cities-foot">
+								<div className="foot-group">
+									<select
+										aria-label="Number of days"
+										value={historyDays}
+										onChange={(e) => setHistoryDays(e.target.value)}
+									>
+										<option value="7">7 days</option>
+										<option value="10">10 days</option>
+										<option value="30">30 days</option>
+										<option value="90">90 days</option>
+									</select>
+									<button
+										type="button"
+										disabled={historyLoading}
+										onClick={() =>
+											fetchHistory(historyDays, selectedDate)
+										}
+									>
+										Show
+									</button>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<div className="card cities">
+						<div className="card-head">
+							<h2>Pallet Information</h2>
+							<div className="overview-legend">
+								<span><i className="swatch swatch-occupied" /> In storage</span>
+								<span><i className="swatch swatch-free" /> Free</span>
+							</div>
+						</div>
+
+						<div className="pallet-grid">
+							{pallets.length === 0 ? (
+								<p className="pallet-empty">No pallets found.</p>
+							) : (
+								pallets.map((pallet) => {
+								const inStorage = storedPalletIds.has(pallet.id);
+
+								return (
+									<button
+										key={pallet.id}
+										type="button"
+										className={`pallet-button ${
+											inStorage ? "pallet-button-stored" : "pallet-button-free"
+										}`}
+										onClick={() => handlePalletClick(pallet)}
+										title={`${pallet.pallet_number} · ${inStorage ? "In storage" : "Free"}`}
+										aria-label={`${pallet.pallet_number}: ${inStorage ? "In storage" : "Free"}`}
+									>
+										{pallet.pallet_number}
+									</button>
+								);
+							})
+							)}
+						</div>
+					</div>
+				</section>
+			</div>
+
+			{/* Cell / shuttle / pallet details modal */}
+			{modalOpen && (
+				<div className="modal-backdrop" onMouseDown={closeModal}>
+					<div
+						className="modal"
+						role="dialog"
+						aria-modal="true"
+						aria-labelledby="cell-modal-title"
+						onMouseDown={(e) => e.stopPropagation()}
+					>
+						<div className="modal-head">
+							<h2 id="cell-modal-title">
+								{modalType === "cell" && `Location ${selectedCode}`}
+								{modalType === "shuttle" &&
+									`Shuttle ${selectedShuttle?.shuttle_number ?? ""}`}
+								{modalType === "pallet" && `Pallet ${selectedPalletNumber}`}
+							</h2>
+							<button
+								ref={closeBtnRef}
+								type="button"
+								className="icon-btn modal-close"
+								aria-label="Close"
+								onClick={closeModal}
+							>
+								<svg viewBox="0 0 24 24" aria-hidden="true">
+									<path d="M6 6l12 12M18 6L6 18" />
+								</svg>
+							</button>
+						</div>
+
+						<div className="modal-body">
+							{modalType !== "shuttle" && cellLoading && (
+								<p className="modal-note">Loading...</p>
+							)}
+							{modalType !== "shuttle" && cellError && (
+								<p className="modal-note modal-error">{cellError}</p>
+							)}
+
+							{modalType === "cell" && cellDetails && (
+								<>
+									<p className="modal-date">
+										{formatDate(cellDetails.date)}
+									</p>
+
+									<section className="modal-section">
+										<h3>
+											Location
+											<span
+												className={
+													cellDetails.location.is_occupied
+														? "modal-badge modal-badge-occupied"
+														: "modal-badge modal-badge-free"
+												}
+											>
+												{cellDetails.location.is_occupied
+													? "Occupied"
+													: "Free"}
+											</span>
+										</h3>
+										<dl>
+											<div><dt>ID</dt><dd>{cellDetails.location.id}</dd></div>
+											<div><dt>Code</dt><dd>{cellDetails.location.code}</dd></div>
+											<div><dt>Row</dt><dd>{cellDetails.location.row}</dd></div>
+											<div><dt>Column</dt><dd>{cellDetails.location.column}</dd></div>
+											<div><dt>Type</dt><dd>{cellDetails.location.location_type}</dd></div>
+										</dl>
+									</section>
+
+									<section className="modal-section">
+										<h3>Pallet</h3>
+										{cellDetails.pallet ? (
+											<dl>
+												<div><dt>Pallet number</dt><dd>{cellDetails.pallet.pallet_number}</dd></div>
+												<div><dt>Product</dt><dd>{cellDetails.pallet.product_name}</dd></div>
+												<div><dt>Barcode</dt><dd>{cellDetails.pallet.barcode}</dd></div>
+												<div><dt>Quantity</dt><dd>{cellDetails.pallet.quantity}</dd></div>
+											</dl>
+										) : (
+											<p className="modal-note">
+												No pallet in this location.
+											</p>
+										)}
+									</section>
+								</>
+							)}
+
+							{modalType === "pallet" && palletDetails && (
+								<>
+									<p className="modal-date">
+										{formatDate(palletDetails.date)}
+									</p>
+
+									<section className="modal-section">
+										<h3>
+											Pallet
+											<span
+												className={
+													palletDetails.is_occupied
+														? "modal-badge modal-badge-occupied"
+														: "modal-badge modal-badge-free"
+												}
+											>
+												{palletDetails.is_occupied
+													? "In storage"
+													: "Free"}
+											</span>
+										</h3>
+										<dl>
+											<div><dt>ID</dt><dd>{palletDetails.id}</dd></div>
+											<div><dt>Pallet number</dt><dd>{palletDetails.pallet_number}</dd></div>
+											<div><dt>Product</dt><dd>{palletDetails.product_name}</dd></div>
+											<div><dt>Barcode</dt><dd>{palletDetails.barcode}</dd></div>
+											<div>
+												<dt>Quantity</dt>
+												<dd>
+													{palletDetails.quantity} / {palletDetails.capacity}
+												</dd>
+											</div>
+										</dl>
+
+										<div
+											className="battery"
+											role="img"
+											aria-label={`Quantity ${palletDetails.quantity} of ${palletDetails.capacity}`}
+										>
+											<div
+												className="battery-fill"
+												style={{ width: `${palletFillPct}%` }}
+											/>
+										</div>
+									</section>
+
+									<section className="modal-section">
+										<h3>Location</h3>
+										{palletDetails.location ? (
+											<dl>
+												<div><dt>ID</dt><dd>{palletDetails.location.id}</dd></div>
+												<div><dt>Code</dt><dd>{palletDetails.location.code}</dd></div>
+												<div><dt>Row</dt><dd>{palletDetails.location.row}</dd></div>
+												<div><dt>Column</dt><dd>{palletDetails.location.column}</dd></div>
+											</dl>
+										) : (
+											<p className="modal-note">
+												This pallet is not in any location on this date.
+											</p>
+										)}
+									</section>
+								</>
+							)}
+
+							{modalType === "shuttle" && selectedShuttle && (
+								<section className="modal-section">
+									<h3>
+										Shuttle
+										<span className="modal-badge modal-badge-neutral">
+											{selectedShuttle.status}
+										</span>
+									</h3>
+									<dl>
+										<div><dt>ID</dt><dd>{selectedShuttle.id}</dd></div>
+										<div><dt>Shuttle number</dt><dd>{selectedShuttle.shuttle_number}</dd></div>
+										<div><dt>Battery</dt><dd>{selectedShuttle.battery_percentage}%</dd></div>
+										<div><dt>Last updated</dt><dd>{formatDateTime(selectedShuttle.updated_at)}</dd></div>
+									</dl>
+
+									<div
+										className="battery"
+										role="img"
+										aria-label={`Battery ${selectedShuttle.battery_percentage}%`}
+									>
+										<div
+											className={
+												selectedShuttle.battery_percentage < 20
+													? "battery-fill battery-fill-low"
+													: "battery-fill"
+											}
+											style={{
+												width: `${Math.min(
+													100,
+													Math.max(0, selectedShuttle.battery_percentage),
+												)}%`,
+											}}
+										/>
+									</div>
+								</section>
+							)}
+						</div>
+					</div>
+				</div>
+			)}
+
+			{/* Session timed out modal */}
+			{sessionExpired && (
+				<div className="modal-backdrop modal-backdrop-top">
+					<div
+						className="modal modal-small"
+						role="alertdialog"
+						aria-modal="true"
+						aria-labelledby="session-title"
+						aria-describedby="session-text"
+					>
+						<div className="modal-head">
+							<h2 id="session-title">Session timed out</h2>
+						</div>
+
+						<div className="modal-body">
+							<p id="session-text" className="modal-note">
+								Your session has timed out. Please log in again.
+							</p>
+
+							<div className="modal-actions">
+								<button
+									type="button"
+									className="modal-ok"
+									autoFocus
+									onClick={handleSessionOk}
+								>
+									Okay
+								</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
+		</div>
+	);
 }
 
 export default Home;

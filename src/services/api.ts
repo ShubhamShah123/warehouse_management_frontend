@@ -13,3 +13,5 @@ export const DASHBAORD_PALLETS_LIST_URL = `${API_BASE_URL}/warehouse/dashboard/p
 export const AVAILABLE_PALLETS_URL = `${API_BASE_URL}/warehouse/available-pallets`;
 export const AVAILABLE_PRODUCTS_URL = `${API_BASE_URL}/warehouse/products`;
 export const AVAILABLE_LOCATIONS_URL = `${API_BASE_URL}/warehouse/available-locations`;
+
+export const UNLOAD_PALLET_URL = `${API_BASE_URL}/warehouse/unload-pallet`;

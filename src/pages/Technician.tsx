@@ -10,6 +10,7 @@ import {
 	AVAILABLE_PALLETS_URL,
     AVAILABLE_PRODUCTS_URL,
     AVAILABLE_LOCATIONS_URL,
+	UNLOAD_PALLET_URL
 } from "../services/api";
 import "./Technician.css";
 
@@ -136,6 +137,19 @@ function Technician() {
 	const [loadQuantity, setLoadQuantity] = useState("");
 	const [loadLocationId, setLoadLocationId] = useState("");
 
+	// Unload Modal
+	// const [modalLoading, setModalLoading] = useState(false);
+	// const [modalError, setModalError] = useState<string | null>(null);
+
+	// Unload in progress
+	const [unloadInProgress, setUnloadInProgress] = useState(false);
+	const [unloadMessage, setUnloadMessage] = useState("");
+	const [unloadError, setUnloadError] = useState<string | null>(null);
+	const [unloadCompleted, setUnloadCompleted] = useState(false);
+
+
+	const [uiBusyShuttleId, setUiBusyShuttleId] = useState<number | null>(null);
+
 	const user = getSession()?.user;
 	const fullName =
 		`${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim() ||
@@ -209,6 +223,7 @@ function Technician() {
 	};
 
 	const closeModal = () => {
+		if (unloadInProgress) return;
 		requestRef.current++;
 		setModalOpen(false);
 		setModalLoading(false);
@@ -224,6 +239,12 @@ function Technician() {
 		if (!location) return;
 
 		requestRef.current++;
+
+		// Clear messages from the previous unload operation.
+		setUnloadMessage("");
+		setUnloadError(null);
+		setUnloadCompleted(false);
+
 		setSelectedLocation(location);
 		setSelectedShuttle(null);
 		setSelectedPallet(null);
@@ -236,6 +257,11 @@ function Technician() {
 	// Open shuttle details
 	const handleShuttleClick = (shuttle: Shuttle) => {
 		requestRef.current++;
+
+		// Clear messages from the previous unload operation.
+		setUnloadMessage("");
+		setUnloadError(null);
+		setUnloadCompleted(false);
 		setSelectedLocation(null);
 		setSelectedPallet(null);
 		setSelectedShuttle(shuttle);
@@ -248,7 +274,11 @@ function Technician() {
 	// Fetch and display pallet details
 	const handlePalletClick = async (pallet: PalletListItem) => {
 		const requestId = ++requestRef.current;
-
+		// Clear messages from the previous unload operation.
+		setUnloadMessage("");
+		setUnloadError(null);
+		setUnloadCompleted(false);
+		
 		setSelectedPalletNumber(pallet.pallet_number);
 		setSelectedPallet(null);
 		setSelectedLocation(null);
@@ -420,6 +450,89 @@ function Technician() {
 		setModalError(null);
 	};
 
+	// Handling the unload of pallets
+	const handleUnload = async (location: WarehouseLocation) => {
+		if (unloadInProgress || !location.is_occupied || !location.pallet){
+			return
+		}
+
+		const palletId = location.pallet?.id;
+		const palletNumber = location.pallet?.pallet_number;
+		const locationId = location.id;
+		const locationCode = location.code;
+
+		// Select the first available shuttle, matching backend reservation order.
+		const shuttleToUse = shuttles
+			.filter((shuttle) => shuttle.status === "IDLE")
+			.sort((a, b) => a.id - b.id)[0];
+
+		setUiBusyShuttleId(shuttleToUse?.id ?? null);
+
+		setUnloadInProgress(true);
+		setUnloadCompleted(false)
+		setUnloadError(null);
+		setUnloadMessage("Shuttle bringing in the pallet ...")
+
+		const progMessages = [
+			`Shuttle bringing in the pallet ${palletNumber} from ${locationCode} ...`,
+			'Pallet at A1 ...',
+			'Unloading the product ...'
+		];
+
+		const progSequence = async () => {
+			for (let i = 1; i < progMessages.length; i++) {
+				await new Promise(resolve => setTimeout(resolve, 3000));
+				setUnloadMessage(progMessages[i])
+			}
+		}
+
+		try {
+			const unloadRes = fetch(UNLOAD_PALLET_URL, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify(location)
+			}).then(async response => {
+				const unloadData = await response.json();
+				if (!response.ok) {
+					throw new Error (unloadData.error || unloadData.message || "Unable to load the pallet");
+				}
+				return unloadData
+			});
+
+			const [data] = await Promise.all([unloadRes, progSequence()]);
+			
+			setSelectedLocation({
+				...location,
+				is_occupied: false,
+				pallet: null,
+			})
+			setUnloadMessage(`Pallet ${palletNumber} is FREE`)
+			await new Promise(resolve => setTimeout(resolve, 2500));
+			setUnloadMessage(`Storage Location ${locationCode} is FREE`)
+			setUnloadCompleted(true)
+			
+			
+		} 
+		catch (error) {
+			// clearInterval(progTimer)
+			setUnloadError(
+				error instanceof Error ? error.message : "Something has gone wrong"
+			);
+			setUnloadMessage("");
+		}
+		finally {
+			// clearInterval(progTimer);
+
+			// Refreshing the shuttle status even if operation failed
+			await fetchSummary()
+			setUiBusyShuttleId(null)
+			setUnloadInProgress(false)
+		}
+	}
+
 	// Fetch dashboard data
 	const fetchSummary = async () => {
 		const options = {
@@ -509,7 +622,13 @@ function Technician() {
 
 	useEffect(() => {
 		fetchSummary();
-		// eslint-disable-next-line react-hooks/exhaustive-deps
+		
+		// implementing 5 second polling
+		const interval = setInterval(() => {
+			fetchSummary();
+		}, 5000);
+
+		return () => clearInterval(interval)
 	}, []);
 
 	const formatDateTime = (iso?: string): string => {
@@ -709,27 +828,43 @@ function Technician() {
 
 						<ul className="shuttle-list">
 							{shuttles.length === 0 ? (
-								<li className="shuttle-empty">No shuttles found.</li>
+								<li className="shuttle-empty">
+									No shuttles found.
+								</li>
 							) : (
-								shuttles.map((shuttle) => (
-									<li key={shuttle.id}>
-										<button
-											type="button"
-											className="shuttle-btn"
-											onClick={() => handleShuttleClick(shuttle)}
-										>
-											<div>
-												<strong>{shuttle.shuttle_number}</strong>
-												<span>{shuttle.status}</span>
-											</div>
+								shuttles.map((shuttle) => {
+									const displayStatus =
+										uiBusyShuttleId === shuttle.id
+											? "BUSY"
+											: shuttle.status;
 
-											<div className="shuttle-battery">
-												<strong>{shuttle.battery_percentage}%</strong>
-												<span>Battery</span>
-											</div>
-										</button>
-									</li>
-								))
+									return (
+										<li key={shuttle.id}>
+											<button
+												type="button"
+												className="shuttle-btn"
+												onClick={() => handleShuttleClick(shuttle)}
+											>
+												<div>
+													<strong>{shuttle.shuttle_number}</strong>
+
+													<span
+														className={`shuttle-status shuttle-status-${displayStatus.toLowerCase()}`}
+													>
+														{displayStatus}
+													</span>
+												</div>
+
+												<div className="shuttle-battery">
+													<strong>
+														{shuttle.battery_percentage}%
+													</strong>
+													<span>Battery</span>
+												</div>
+											</button>
+										</li>
+									);
+								})
 							)}
 						</ul>
 					</div>
@@ -817,97 +952,104 @@ function Technician() {
 						<div className="modal-body">
 							{/* Location details */}
 							{modalType === "location" && selectedLocation && (
+							<>
+								{/* Location Section */}
 								<section className="modal-section">
-									<h3>
-										Location
-										<span
-											className={`modal-badge ${
-												selectedLocation.is_occupied
-													? "modal-badge-occupied"
-													: "modal-badge-free"
-											}`}
-										>
-											{selectedLocation.is_occupied ? "Occupied" : "Free"}
-										</span>
-									</h3>
+								<h3>
+									Location
+									<span
+									className={`modal-badge ${
+										selectedLocation.is_occupied
+										? "modal-badge-occupied"
+										: "modal-badge-free"
+									}`}
+									>
+									{selectedLocation.is_occupied ? "Occupied" : "Free"}
+									</span>
+								</h3>
 
-									<dl>
-										<div>
-											<dt>ID</dt>
-											<dd>{selectedLocation.id}</dd>
-										</div>
-										<div>
-											<dt>Code</dt>
-											<dd>{selectedLocation.code}</dd>
-										</div>
-										<div>
-											<dt>Row</dt>
-											<dd>{selectedLocation.row}</dd>
-										</div>
-										<div>
-											<dt>Column</dt>
-											<dd>{selectedLocation.column}</dd>
-										</div>
-										<div>
-											<dt>Type</dt>
-											<dd>{selectedLocation.location_type}</dd>
-										</div>
-									</dl>
-
-									<section className="modal-section">
-										<h3>Pallet</h3>
-
-										{selectedLocation.pallet ? (
-											<dl>
-												<div>
-													<dt>Pallet number</dt>
-													<dd>
-														{selectedLocation.pallet.pallet_number}
-													</dd>
-												</div>
-												<div>
-													<dt>Product</dt>
-													<dd>
-														{selectedLocation.pallet.product_name}
-													</dd>
-												</div>
-												<div>
-													<dt>Barcode</dt>
-													<dd>
-														{selectedLocation.pallet.barcode}
-													</dd>
-												</div>
-												<div>
-													<dt>Quantity</dt>
-													<dd>
-														{selectedLocation.pallet.quantity}
-													</dd>
-												</div>
-											</dl>
-											
-										) : (
-											<p className="modal-note">
-												No pallet in this location.
-											</p>
-										)}
-										{selectedLocation.is_occupied && (
-											<div className="modal-actions">
-												<button
-													type="button"
-													className="modal-ok"
-													onClick={() => {
-														console.log(
-															"Unload Storage:",
-															selectedLocation,
-														);
-													}}
-												>
-													Unload
-												</button>
-											</div>
-										)}
-									</section>
+								<dl>
+									<div>
+									<dt>ID</dt>
+									<dd>{selectedLocation.id}</dd>
+									</div>
+									<div>
+									<dt>Code</dt>
+									<dd>{selectedLocation.code}</dd>
+									</div>
+									<div>
+									<dt>Row</dt>
+									<dd>{selectedLocation.row}</dd>
+									</div>
+									<div>
+									<dt>Column</dt>
+									<dd>{selectedLocation.column}</dd>
+									</div>
+									<div>
+									<dt>Type</dt>
+									<dd>{selectedLocation.location_type}</dd>
+									</div>
+								</dl>
 								</section>
+
+								{/* Pallet Section */}
+								<section className="modal-section">
+								<h3>Pallet</h3>
+
+								{selectedLocation.pallet ? (
+									<dl>
+									<div>
+										<dt>Pallet number</dt>
+										<dd>{selectedLocation.pallet.pallet_number}</dd>
+									</div>
+									<div>
+										<dt>Product</dt>
+										<dd>{selectedLocation.pallet.product_name}</dd>
+									</div>
+									<div>
+										<dt>Barcode</dt>
+										<dd>{selectedLocation.pallet.barcode}</dd>
+									</div>
+									<div>
+										<dt>Quantity</dt>
+										<dd>{selectedLocation.pallet.quantity}</dd>
+									</div>
+									</dl>
+								) : (
+									<p className="modal-note">No pallet in this location.</p>
+								)}
+								{(unloadInProgress || unloadMessage) && (
+									<div className="unload-progress">
+										<p className="unload-progress-message">
+											{unloadInProgress && <span className="progress-spinner" />}
+											{unloadMessage}
+										</p>
+									</div>
+								)}
+
+								{unloadError && (
+									<p className="unload-error">
+										{unloadError}
+									</p>
+								)}
+								{selectedLocation.is_occupied && (
+									<div className="modal-actions">
+										<button
+											type="button"
+											className="modal-ok"
+											onClick={() => {
+												if (selectedLocation){
+													handleUnload(selectedLocation)
+												}										
+											}}
+											disabled={unloadInProgress}
+										>
+											{unloadInProgress ? "Unloading ..." : "Unload"}
+										</button>
+									</div>
+								)}
+								</section>
+							</>
 							)}
 
 							{/* Shuttle details */}
@@ -915,8 +1057,15 @@ function Technician() {
 								<section className="modal-section">
 									<h3>
 										Shuttle
-										<span className="modal-badge modal-badge-neutral">
-											{selectedShuttle.status}
+										<span className={`modal-badge shuttle-status-${
+											(uiBusyShuttleId === selectedShuttle.id
+												? "BUSY"
+												: selectedShuttle.status
+											).toLowerCase()
+										}`}>
+											{uiBusyShuttleId === selectedShuttle.id
+												? "BUSY"
+												: selectedShuttle.status}
 										</span>
 									</h3>
 
@@ -1007,21 +1156,31 @@ function Technician() {
 														<dd>{selectedPallet.pallet_number}</dd>
 													</div>
 													<div>
-														<dt>Product</dt>
-														<dd>{selectedPallet.product_name || "--"}</dd>
-													</div>
-													<div>
-														<dt>Barcode</dt>
-														<dd>{selectedPallet.barcode || "--"}</dd>
-													</div>
-													<div>
-														<dt>Quantity</dt>
-														<dd>{selectedPallet.quantity}</dd>
-													</div>
-													<div>
 														<dt>Capacity</dt>
 														<dd>{selectedPallet.capacity}</dd>
 													</div>
+													{selectedPallet.is_occupied ? (
+														<>
+															<div>
+																<dt>Product</dt>
+																<dd>{selectedPallet.product_name || "--"}</dd>
+															</div>
+															<div>
+																<dt>Barcode</dt>
+																<dd>{selectedPallet.barcode || "--"}</dd>
+															</div>
+															<div>
+																<dt>Quantity</dt>
+																<dd>{selectedPallet.quantity}</dd>
+															</div>
+														</>
+													) : (
+														<div>
+															<dt>Contents</dt>
+															<dd>Empty pallet</dd>
+														</div>
+													)}
+													
 												</dl>
 											</section>
 
@@ -1124,7 +1283,7 @@ function Technician() {
 													id="load-barcode"
 													type="text"
 													value={selectedProduct?.barcode ?? ""}
-													placeholder="Automatically populated"
+													placeholder="Barcode of the selected product."
 													readOnly
 												/>
 											</div>

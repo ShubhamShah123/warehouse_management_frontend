@@ -10,7 +10,8 @@ import {
 	AVAILABLE_PALLETS_URL,
     AVAILABLE_PRODUCTS_URL,
     AVAILABLE_LOCATIONS_URL,
-	UNLOAD_PALLET_URL
+	UNLOAD_PALLET_URL,
+	LOAD_PALLET_URL
 } from "../services/api";
 import "./Technician.css";
 
@@ -137,9 +138,9 @@ function Technician() {
 	const [loadQuantity, setLoadQuantity] = useState("");
 	const [loadLocationId, setLoadLocationId] = useState("");
 
-	// Unload Modal
-	// const [modalLoading, setModalLoading] = useState(false);
-	// const [modalError, setModalError] = useState<string | null>(null);
+	// Load in progress
+	const [loadInProgress, setLoadInProgress] = useState(false);
+	const [loadMessage, setLoadMessage] = useState("");
 
 	// Unload in progress
 	const [unloadInProgress, setUnloadInProgress] = useState(false);
@@ -223,7 +224,7 @@ function Technician() {
 	};
 
 	const closeModal = () => {
-		if (unloadInProgress) return;
+		if (unloadInProgress || loadInProgress) return;
 		requestRef.current++;
 		setModalOpen(false);
 		setModalLoading(false);
@@ -278,7 +279,7 @@ function Technician() {
 		setUnloadMessage("");
 		setUnloadError(null);
 		setUnloadCompleted(false);
-		
+
 		setSelectedPalletNumber(pallet.pallet_number);
 		setSelectedPallet(null);
 		setSelectedLocation(null);
@@ -333,6 +334,10 @@ function Technician() {
 
 	const handleLoadClick = async () => {
 		const requestId = ++requestRef.current;
+
+		setLoadMessage("");
+		// setLoadError(null);
+		setLoadInProgress(false);
 
 		setModalType("load");
 		setModalOpen(true);
@@ -410,22 +415,22 @@ function Technician() {
 		(pallet) => pallet.id === Number(loadPalletId)
 	);
 
-	const handleLoadSubmit = () => {
+	const handleLoadSubmit = async () => {
 		const pallet = selectedLoadPallet;
 		const product = selectedProduct;
-		const location = availableLocations.find(
-			(loc) => loc.id === Number(loadLocationId)
-		);
+		const location = availableLocations.find((loc) => loc.id === Number(loadLocationId));
 
 		const quantity = Number(loadQuantity);
 
+		if (loadInProgress || unloadInProgress) return;
+
 		if (!pallet || !product || !location) {
-			setModalError("Please select a pallet, product, and destination.");
+			setModalError("Select a pallet, product, and storage loction.");
 			return;
 		}
 
 		if (!Number.isInteger(quantity) || quantity <= 0) {
-			setModalError("Quantity must be a positive whole number.");
+			setModalError("Quantity must be a positive number.");
 			return;
 		}
 
@@ -447,7 +452,64 @@ function Technician() {
 
 		console.log("LOAD SUBMISSION:", loadData);
 
+		const shuttleToUse = shuttles.filter((shuttle) => shuttle.status === 'IDLE').sort((a, b) => a.id - b.id)[0];
+		if (!shuttleToUse) {
+			setModalError("No Shuttles available.")
+			return
+		}
+
+		setUiBusyShuttleId(shuttleToUse.id);
+		setLoadInProgress(true)
+		setLoadMessage("")
 		setModalError(null);
+
+		const progMessages = [
+			`Shuttle ${shuttleToUse.id} bringing in pallet ${pallet.pallet_number} to A1 ...`,
+			`Product ${product.product_name} is being loaded on the pallet ...`,
+			`Shuttle taking pallet to the location ${location.code} ...`,
+			`Loading ${quantity} units of ${product.product_name} ...`,
+			"Updating the inventory ..."
+		]
+
+		const progSequence = async () => {
+			for (let i = 0; i < progMessages.length; i++) {
+				setLoadMessage(progMessages[i]);
+
+				await new Promise(resolve => setTimeout(resolve, 3000));
+			}
+		};
+
+		try {
+			const loadRes = fetch(LOAD_PALLET_URL, {
+				method: 'POST',
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify(loadData),
+			}).then(async (response) => {
+				const data = await response.json()
+				if (!response.ok) {
+					throw new Error(data.error || data.message || "Unable to load the pallet");
+				}
+				return data;
+			});
+
+			const [data] = await Promise.all([loadRes, progSequence()]);
+			setLoadMessage(`Pallet ${data.pallet_number} loaded at ${data.location_code}`);
+			await new Promise((resolve) => setTimeout(resolve, 2500));
+			setModalOpen(false)
+		} 
+		catch (error) {
+			setModalError(error instanceof Error ? error.message : "Something went wrong while loading.");
+			setLoadMessage("");
+		}
+		finally {
+			await fetchSummary();
+			setUiBusyShuttleId(null);
+			setLoadInProgress(false);
+
+		}
 	};
 
 	// Handling the unload of pallets
@@ -1320,7 +1382,14 @@ function Technician() {
 													))}
 												</select>
 											</div>
-
+											{(loadInProgress || loadMessage) && (
+												<div className="unload-progress">
+													<p className="unload-progress-message">
+														{loadInProgress && <span className="progress-spinner" />}
+														{loadMessage}
+													</p>
+												</div>
+											)}
 											<div className="modal-actions">
 												<button
 													type="button"
@@ -1333,8 +1402,9 @@ function Technician() {
 												<button
 													type="submit"
 													className="modal-ok"
+													disabled={loadInProgress || unloadInProgress}
 												>
-													Load
+													{loadInProgress ? "Loading" : "Load"}
 												</button>
 											</div>
 										</form>

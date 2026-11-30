@@ -15,3 +15,4 @@ export const AVAILABLE_PRODUCTS_URL = `${API_BASE_URL}/warehouse/products`;
 export const AVAILABLE_LOCATIONS_URL = `${API_BASE_URL}/warehouse/available-locations`;
 
 export const UNLOAD_PALLET_URL = `${API_BASE_URL}/warehouse/unload-pallet`;
+export const LOAD_PALLET_URL = `${API_BASE_URL}/warehouse/load-pallet`;

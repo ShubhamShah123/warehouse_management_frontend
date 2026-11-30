@@ -1,4 +1,3 @@
-
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { clearSession, getSession } from "../services/auth";
@@ -800,7 +799,7 @@ function Technician() {
 					</button>
 				</section>
 
-				<section className="grid">
+				<section className="technician-grid">
 					<div className="card overview">
 						<div className="card-head card-head-split">
 							<span className="map-summary">

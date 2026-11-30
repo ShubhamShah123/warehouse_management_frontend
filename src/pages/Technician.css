@@ -203,7 +203,7 @@
 }
 
 /* ---------- Main row: map | shuttles | pallets ---------- */
-.grid {
+.technician-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
   grid-template-areas: "overview shuttles pallets";
@@ -876,7 +876,7 @@
     grid-column: 1 / -1;
   }
 
-  .grid {
+  .technician-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas:
       "overview overview"
@@ -890,7 +890,7 @@
     grid-template-columns: 1fr;
   }
 
-  .grid {
+  .technician-grid {
     grid-template-columns: 1fr;
     grid-template-areas:
       "overview"

@@ -138,7 +138,7 @@ interface UserList {
 	last_name: string;
 }
 
-type ModalType = "cell" | "shuttle" | "pallet" | "load" | "add-user";
+type ModalType = "cell" | "shuttle" | "pallet" | "load" | "add-user" | "edit-user";
 
 const formatDate = (dateStr?: string): string => {
 	if (!dateStr) return "--";
@@ -251,6 +251,15 @@ function Admin() {
 	// User list
 	const [userListData, setUserListData] = useState<UserList[]>([]);
 
+  // Editing user information
+  const [selectedUser, setSelectedUser] = useState<UserList | null>(null);
+
+  const [editUserFirstName, setEditUserFirstName] = useState("");
+  const [editUserLastName, setEditUserLastName] = useState("");
+  const [editUserRole, setEditUserRole] = useState("AUDITOR");
+  const [editUserPassword, setEditUserPassword] = useState("");
+  const [editUserActive, setEditUserActive] = useState("Yes");
+
 	// Add User form
 	const [newUserFirstName, setNewUserFirstName] = useState("");
 	const [newUserLastName, setNewUserLastName] = useState("");
@@ -258,6 +267,9 @@ function Admin() {
 	const [newPassword, setNewPassword] = useState("");
 	const [newUserRole, setNewUserRole] = useState("AUDITOR");
 	const [addUserInProgress, setAddUserInProgress] = useState(false);
+
+	// Showing progress of user edit
+	const [editUserInProgress, setEditUserInProgress] = useState(false);
 
 	// Pie colors
 	const [pieColors] = useState({
@@ -339,7 +351,7 @@ function Admin() {
 	};
 
 	const closeModal = () => {
-		if (loadInProgress || unloadInProgress || addUserInProgress) return;
+		if (loadInProgress || unloadInProgress || addUserInProgress || editUserInProgress) return;
 
 		cellRequestRef.current++;
 		setModalOpen(false);
@@ -477,6 +489,93 @@ function Admin() {
 
 		setModalType("add-user");
 		setModalOpen(true);
+	};
+
+  // Edit User information
+  // Edit User click
+  const handleEditUserClick = (selected: UserList) => {
+	  setSelectedUser(selected);
+	  setEditUserFirstName(selected.first_name);
+	  setEditUserLastName(selected.last_name);
+	  setEditUserRole(selected.role);
+	  setEditUserPassword("");
+	  setEditUserActive(selected.is_active ? "Yes" : "No");
+
+	  setCellError(null);
+	  setCellLoading(false);
+
+	  setModalType("edit-user");
+	  setModalOpen(true);
+
+	  
+	  
+  };
+
+  // Edit User submit - console only for now
+	const handleEditUserSubmit = async () => {
+		if (!selectedUser || editUserInProgress) return;
+
+		const updatedUser: {
+			id: number;
+			first_name: string;
+			last_name: string;
+			username: string;
+			role: string;
+			is_active: boolean;
+			password?: string;
+		} = {
+			first_name: editUserFirstName.trim(),
+			last_name: editUserLastName.trim(),
+			role: editUserRole,
+			is_active: editUserActive === "Yes",
+		};
+
+		if (editUserPassword.trim()) {
+			updatedUser.password = editUserPassword;
+		}
+
+		setCellError(null);
+		setEditUserInProgress(true);
+		
+		console.log("EDIT USER SUBMISSION:", updatedUser);
+		console.log(ADMIN_USERS_LIST + `/${selectedUser.id}`)
+
+		try {
+			const updateUserReq = await fetch(`${ADMIN_USERS_LIST}/${selectedUser.id}`,{
+				method: "PUT",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify(updatedUser)
+			})	
+
+			const updateUserRes = await updateUserReq.json()
+
+			if (isTokenInvalid(updateUserRes)) {
+				setSessionExpired(true);
+				setModalOpen(false);
+				return;
+			}
+
+			if (!updateUserReq.ok) {
+				console.log("User update failed: ". updateUserReq.status, updateUserRes)
+				setCellError(updateUserRes.error||updateUserRes.message||"Failed to update user");
+				return;
+			}
+			console.log("user updated successfully: ", updateUserRes)
+			await fetchSummary(selectedDate)
+			setModalOpen(false)
+			setCellError(null)
+			alert("User Updated Successfully")
+		} 
+		catch (error) {
+			console.log("Error updating user: ", error)
+			setCellError("Could not reach server");
+		}
+		finally {
+			setEditUserInProgress(false)
+		}
 	};
 
 	// Add User submit
@@ -1058,6 +1157,8 @@ function Admin() {
 								</svg>
 							</button>
 
+			  
+
 							{menuOpen && (
 								<div className={styles["dropdown"]} role="menu">
 									<div className={styles["dropdown-user"]}>
@@ -1535,7 +1636,7 @@ function Admin() {
 											<button
 												type="button"
 												className={styles["user-list-item"]}
-												onClick={() => console.log("Selected user:", user)}
+												onClick={() => handleEditUserClick(user)}
 											>
 												<span className={styles["user-id"]}>
 													{user.id}.
@@ -1572,6 +1673,7 @@ function Admin() {
 								{modalType === "pallet" && `Pallet ${selectedPalletNumber}`}
 								{modalType === "load" && "Load Pallet"}
 								{modalType === "add-user" && "Add User"}
+				{modalType === "edit-user" && "Edit User"}
 							</h2>
 							<button
 								ref={closeBtnRef}
@@ -1672,7 +1774,113 @@ function Admin() {
 									</section>
 								</>
 							)}
+							{/* Edit User modal */}
+							{modalType === "edit-user" && selectedUser && (
+								<form
+									className={styles["load-form"]}
+									onSubmit={(e) => {
+										e.preventDefault();
+										handleEditUserSubmit();
+									}}
+								>
+									<div className={styles["load-field"]}>
+										<label htmlFor="edit-user-id">ID</label>
+										<input
+											id="edit-user-id"
+											type="text"
+											value={selectedUser.id}
+											readOnly
+										/>
+									</div>
 
+									<div className={styles["load-field"]}>
+										<label htmlFor="edit-user-first-name">First Name</label>
+										<input
+											id="edit-user-first-name"
+											type="text"
+											value={editUserFirstName}
+											onChange={(e) => setEditUserFirstName(e.target.value)}
+											required
+										/>
+									</div>
+
+									<div className={styles["load-field"]}>
+										<label htmlFor="edit-user-last-name">Last Name</label>
+										<input
+											id="edit-user-last-name"
+											type="text"
+											value={editUserLastName}
+											onChange={(e) => setEditUserLastName(e.target.value)}
+											required
+										/>
+									</div>
+
+									<div className={styles["load-field"]}>
+										<label htmlFor="edit-username">Username</label>
+										<input
+											id="edit-username"
+											type="text"
+											value={selectedUser.username}
+											readOnly
+										/>
+									</div>
+
+									<div className={styles["load-field"]}>
+										<label htmlFor="edit-user-role">Role</label>
+										<select
+											id="edit-user-role"
+											value={editUserRole}
+											onChange={(e) => setEditUserRole(e.target.value)}
+											required
+										>
+											<option value="AUDITOR">Auditor</option>
+											<option value="TECHNICIAN">Technician</option>
+										</select>
+									</div>
+
+									<div className={styles["load-field"]}>
+										<label htmlFor="edit-user-password">Update Password</label>
+										<input
+											id="edit-user-password"
+											type="password"
+											value={editUserPassword}
+											onChange={(e) => setEditUserPassword(e.target.value)}
+											placeholder="Leave empty to keep current password"
+										/>
+									</div>
+
+									<div className={styles["load-field"]}>
+										<label htmlFor="edit-user-active">Active</label>
+										<select
+											id="edit-user-active"
+											value={editUserActive}
+											onChange={(e) => setEditUserActive(e.target.value)}
+										>
+											<option value="Yes">Yes</option>
+											<option value="No">No</option>
+										</select>
+									</div>
+
+									<div className={styles["modal-actions"]}>
+									<button
+										type="button"
+										className={styles["modal-ok"]}
+										onClick={closeModal}
+										disabled={editUserInProgress}
+									>
+										Cancel
+									</button>
+
+									<button
+										disabled={editUserInProgress}
+										type="submit"
+										className={styles["modal-ok"]}
+									>
+										{editUserInProgress ? "Upadting" : "Submit"}
+									</button>
+								</div>
+							</form>
+						)}
 							{/* Add User modal */}
 							{modalType === "add-user" && (
 								<form

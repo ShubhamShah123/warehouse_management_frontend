@@ -10,7 +10,8 @@ import {
     AVAILABLE_PRODUCTS_URL,
     AVAILABLE_LOCATIONS_URL,
 	UNLOAD_PALLET_URL,
-	LOAD_PALLET_URL
+	LOAD_PALLET_URL,
+	PROFILE_URL
 } from "../services/api";
 import styles from "./Technician.module.css";
 
@@ -102,6 +103,9 @@ function Technician() {
 	// Session timeout
 	const [sessionExpired, setSessionExpired] = useState(false);
 
+	// Role Changed
+	const [roleChanged, setRoleChanged] = useState(false);
+
 	// Dashboard data
 	const [summary, setSummary] = useState<DashboardSummary | null>(null);
 	const [locations, setLocations] = useState<WarehouseLocation[]>([]);
@@ -141,6 +145,11 @@ function Technician() {
 	const [loadInProgress, setLoadInProgress] = useState(false);
 	const [loadMessage, setLoadMessage] = useState("");
 
+	// Unload in progress
+	const [unloadInProgress, setUnloadInProgress] = useState(false);
+	const [unloadMessage, setUnloadMessage] = useState("");
+	const [unloadError, setUnloadError] = useState<string | null>(null);
+	const [unloadCompleted, setUnloadCompleted] = useState(false);
 
 
 	const [uiBusyShuttleId, setUiBusyShuttleId] = useState<number | null>(null);
@@ -201,11 +210,58 @@ function Technician() {
 		};
 	}, [modalOpen]);
 
+	// Sending the request every 5 seconds
+	useEffect(() => {
+		checkUserProfile();
+		const interval = setInterval(() => {
+			checkUserProfile()
+		}, 5000);
+
+		return () => clearInterval(interval)
+	  
+	}, [])
+
 	const handleSessionOk = () => {
 		setSessionExpired(false);
 		clearSession();
 		navigate("/", { replace: true });
 	};
+
+	const handleRoleChangeOk = () => {
+		setRoleChanged(false);
+		clearSession();
+		navigate("/", { replace: true });
+	};
+
+	// Checks the profile for any change
+	const checkUserProfile = async () => {
+		if (!token || roleChanged || sessionExpired) return;
+		console.log("CheckUserProfile()")
+		try {
+			const userProfileRes = await fetch(PROFILE_URL, {
+				method: "GET",
+				headers: {
+					Authorization: `Bearer ${token}`,
+				}
+			});	
+			const userProfileData = await userProfileRes.json()
+
+			if (isTokenInvalid(userProfileData)) {
+				setSessionExpired(true);
+				return;
+			}
+			if (!userProfileRes.ok) {
+				console.log("User profile check failed: ", userProfileRes.status, userProfileData)
+				return;
+			}
+			if (userProfileData.role !== user?.role) {
+				setRoleChanged(true)
+			}
+		} 
+		catch (error) {
+			console.log("Faied checking user profile: ", error)
+		}
+	}
 
 	const handleProfile = () => {
 		setMenuOpen(false);
@@ -1419,7 +1475,40 @@ function Technician() {
 					</div>
 				</div>
 			)}
+			{/* Role changed modal */}
+			{roleChanged && (
+				<div className={`${styles["modal-backdrop"]} ${styles["modal-backdrop-top"]}`}>
+					<div
+						className={`${styles["modal"]} ${styles["modal-small"]}`}
+						role="alertdialog"
+						aria-modal="true"
+						aria-labelledby="role-change-title"
+						aria-describedby="role-change-text"
+					>
+						<div className={styles["modal-head"]}>
+							<h2 id="role-change-title">Role Updated</h2>
+						</div>
 
+						<div className={styles["modal-body"]}>
+							<p id="role-change-text" className={styles["modal-note"]}>
+								Your role has been changed by the administrator.
+								Please log in again to access your updated dashboard.
+							</p>
+
+							<div className={styles["modal-actions"]}>
+								<button
+									type="button"
+									className={styles["modal-ok"]}
+									autoFocus
+									onClick={handleRoleChangeOk}
+								>
+									Okay
+								</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
 			{/* Session timed out modal */}
 			{sessionExpired && (
 				<div className={`${styles["modal-backdrop"]} ${styles["modal-backdrop-top"]}`}>

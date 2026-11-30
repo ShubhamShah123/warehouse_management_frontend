@@ -7,7 +7,8 @@ import {
 	DASHBOARD_LOCATIONS_URL,
 	DASHBOARD_SHUTTLES_URL,
 	DASHBOARD_OCCUPANCY_HISTORY_URL,
-	DASHBAORD_PALLETS_LIST_URL
+	DASHBAORD_PALLETS_LIST_URL,
+	PROFILE_URL
 } from "../services/api";
 import styles from "./Auditor.module.css";
 
@@ -185,6 +186,9 @@ function Auditor() {
 	// Session timed out modal
 	const [sessionExpired, setSessionExpired] = useState(false);
 
+	// Role change 
+	const [roleChanged, setRoleChanged] = useState(false);
+
 	// Occupancy history
 	const [history, setHistory] = useState<OccupancyHistory | null>(null);
 	const [historyDays, setHistoryDays] = useState("7");
@@ -251,6 +255,54 @@ function Auditor() {
 		return () => document.removeEventListener("keydown", handleKey);
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [modalOpen]);
+	
+	// Checks the profile for any change
+	const checkUserProfile = async () => {
+		if (!token || roleChanged || sessionExpired) return;
+		console.log("CheckUserProfile()")
+		try {
+			const userProfileRes = await fetch(PROFILE_URL, {
+				method: "GET",
+				headers: {
+					Authorization: `Bearer ${token}`,
+				}
+			});	
+			const userProfileData = await userProfileRes.json()
+
+			if (isTokenInvalid(userProfileData)) {
+				setSessionExpired(true);
+				return;
+			}
+			if (!userProfileRes.ok) {
+				console.log("User profile check failed: ", userProfileRes.status, userProfileData)
+				return;
+			}
+			if (userProfileData.role !== user?.role) {
+				setRoleChanged(true)
+			}
+		} 
+		catch (error) {
+			console.log("Faied checking user profile: ", error)
+		}
+	}
+
+	// Okay Handler
+	// When the user click ok on the modal
+	const handleRoleChangedOk = () => {
+		setRoleChanged(false);
+		clearSession();
+		navigate("/", { replace: true });
+	};
+
+	// Sending the request every 5 seconds
+	useEffect(() => {
+		checkUserProfile();
+		const interval = setInterval(() => {
+			checkUserProfile()
+		}, 5000);
+	  
+	}, [])
+	
 
 	const handleProfile = () => {
 		setMenuOpen(false);
@@ -1282,6 +1334,31 @@ function Auditor() {
 									Okay
 								</button>
 							</div>
+						</div>
+					</div>
+				</div>
+			)}
+			{roleChanged && (
+				<div className={styles["modal-backdrop"]}>
+					<div className={`${styles.modal} ${styles["modal-small"]}`}>
+						<div className={styles["modal-head"]}>
+							<h3>Role Changed</h3>
+						</div>
+
+						<div className={styles["modal-body"]}>
+							<p>
+								Your role has been changed by the administrator.
+								Please sign in again using your existing password.
+							</p>
+						</div>
+
+						<div className={styles["modal-actions"]}>
+							<button
+								className={styles["modal-ok"]}
+								onClick={handleRoleChangedOk}
+							>
+								Okay
+							</button>
 						</div>
 					</div>
 				</div>

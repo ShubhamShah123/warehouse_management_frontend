@@ -1,6 +1,7 @@
 export const API_BASE_URL = "http://127.0.0.1:8000";
 
 export const LOGIN_URL = `${API_BASE_URL}/auth/login`;
+export const PASSWORD_CHANGE_ACKNOWLEDGE_URL = `${API_BASE_URL}/auth/password-change/acknowledge`
 export const PROFILE_URL = `${API_BASE_URL}/auth/profile`;
 
 export const DASHBOARD_SUMMARY_URL = `${API_BASE_URL}/warehouse/dashboard/summary`;

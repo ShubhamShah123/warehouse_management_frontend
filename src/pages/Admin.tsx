@@ -265,7 +265,7 @@ function Admin() {
 	const [newUserLastName, setNewUserLastName] = useState("");
 	const [newUsername, setNewUsername] = useState("");
 	const [newPassword, setNewPassword] = useState("");
-	const [newUserRole, setNewUserRole] = useState("AUDITOR");
+	const [newUserRole, setNewUserRole] = useState("");
 	const [addUserInProgress, setAddUserInProgress] = useState(false);
 
 	// Showing progress of user edit
@@ -482,7 +482,7 @@ function Admin() {
 		setNewUserLastName("");
 		setNewUsername("");
 		setNewPassword("");
-		setNewUserRole("AUDITOR");
+		setNewUserRole("");
 
 		setCellError(null);
 		setCellLoading(false);
@@ -581,7 +581,10 @@ function Admin() {
 	// Add User submit
 	const handleAddUserSubmit = async () => {
 		if (addUserInProgress) return;
-
+		if (!newUserRole) {
+			setCellError("Please select a role.");
+			return;
+		}
 		const newUser = {
 			first_name: newUserFirstName.trim(),
 			last_name: newUserLastName.trim(),
@@ -1673,7 +1676,7 @@ function Admin() {
 								{modalType === "pallet" && `Pallet ${selectedPalletNumber}`}
 								{modalType === "load" && "Load Pallet"}
 								{modalType === "add-user" && "Add User"}
-				{modalType === "edit-user" && "Edit User"}
+							{modalType === "edit-user" && "Edit User"}
 							</h2>
 							<button
 								ref={closeBtnRef}
@@ -1833,6 +1836,7 @@ function Admin() {
 											onChange={(e) => setEditUserRole(e.target.value)}
 											required
 										>
+											
 											<option value="AUDITOR">Auditor</option>
 											<option value="TECHNICIAN">Technician</option>
 										</select>
@@ -1946,6 +1950,7 @@ function Admin() {
 											onChange={(e) => setNewUserRole(e.target.value)}
 											required
 										>
+											<option value="AUDITOR">Select Role</option>
 											<option value="AUDITOR">Auditor</option>
 											<option value="TECHNICIAN">Technician</option>
 										</select>

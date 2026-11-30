@@ -11,7 +11,8 @@ import {
     AVAILABLE_LOCATIONS_URL,
 	UNLOAD_PALLET_URL,
 	LOAD_PALLET_URL,
-	PROFILE_URL
+	PROFILE_URL,
+	PASSWORD_CHANGE_ACKNOWLEDGE_URL
 } from "../services/api";
 import styles from "./Technician.module.css";
 
@@ -105,6 +106,12 @@ function Technician() {
 
 	// Role Changed
 	const [roleChanged, setRoleChanged] = useState(false);
+
+	// Accout deactivated
+	const [accountDeactivated, setAccountDeactivated] = useState(false);
+
+	// Password changed by Admin
+	const [passwordChangedByAdmin, setPasswordChangedByAdmin] = useState(false);
 
 	// Dashboard data
 	const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -219,7 +226,7 @@ function Technician() {
 
 		return () => clearInterval(interval)
 	  
-	}, [])
+	}, [token, roleChanged, sessionExpired, accountDeactivated, passwordChangedByAdmin])
 
 	const handleSessionOk = () => {
 		setSessionExpired(false);
@@ -233,9 +240,36 @@ function Technician() {
 		navigate("/", { replace: true });
 	};
 
+	const handleAccountDeactivatedOk = () => {
+		setAccountDeactivated(false);
+		clearSession();
+		navigate("/", { replace: true });
+	};
+
+	const handlePasswordChangedOk = async () => {
+		try {
+			const response = await fetch(PASSWORD_CHANGE_ACKNOWLEDGE_URL, {
+				method: "POST",
+				headers: {
+					Authorization: `Bearer ${token}`,
+				},
+			});
+
+			if (!response.ok) {
+				console.log("Password acknowledgment failed:", response.status);
+			}
+		} catch (error) {
+			console.log("Could not acknowledge password change:", error);
+		} finally {
+			setPasswordChangedByAdmin(false);
+			clearSession();
+			navigate("/", { replace: true });
+		}
+	};
+
 	// Checks the profile for any change
 	const checkUserProfile = async () => {
-		if (!token || roleChanged || sessionExpired) return;
+		if (!token || roleChanged || sessionExpired || accountDeactivated || passwordChangedByAdmin) return;
 		console.log("CheckUserProfile()")
 		try {
 			const userProfileRes = await fetch(PROFILE_URL, {
@@ -245,6 +279,11 @@ function Technician() {
 				}
 			});	
 			const userProfileData = await userProfileRes.json()
+
+			if (userProfileRes.status === 401 || userProfileData.message === "Your account is deactivated.") {
+				setAccountDeactivated(true);
+				return;
+			}
 
 			if (isTokenInvalid(userProfileData)) {
 				setSessionExpired(true);
@@ -256,6 +295,11 @@ function Technician() {
 			}
 			if (userProfileData.role !== user?.role) {
 				setRoleChanged(true)
+			}
+
+			if (userProfileData.password_changed_by_admin) {
+				setPasswordChangedByAdmin(true);
+				return;
 			}
 		} 
 		catch (error) {
@@ -1475,6 +1519,40 @@ function Technician() {
 					</div>
 				</div>
 			)}
+			{/* Password changed modal */}
+			{passwordChangedByAdmin && (
+				<div className={`${styles["modal-backdrop"]} ${styles["modal-backdrop-top"]}`}>
+					<div
+						className={`${styles["modal"]} ${styles["modal-small"]}`}
+						role="alertdialog"
+						aria-modal="true"
+						aria-labelledby="password-changed-title"
+						aria-describedby="password-changed-text"
+					>
+						<div className={styles["modal-head"]}>
+							<h2 id="password-changed-title">Password Changed</h2>
+						</div>
+
+						<div className={styles["modal-body"]}>
+							<p id="password-changed-text" className={styles["modal-note"]}>
+								Your password has been changed by the administrator.
+								Please contact the administrator if you did not expect this change.
+							</p>
+
+							<div className={styles["modal-actions"]}>
+								<button
+									type="button"
+									className={styles["modal-ok"]}
+									autoFocus
+									onClick={handlePasswordChangedOk}
+								>
+									Okay
+								</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
 			{/* Role changed modal */}
 			{roleChanged && (
 				<div className={`${styles["modal-backdrop"]} ${styles["modal-backdrop-top"]}`}>
@@ -1501,6 +1579,40 @@ function Technician() {
 									className={styles["modal-ok"]}
 									autoFocus
 									onClick={handleRoleChangeOk}
+								>
+									Okay
+								</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
+			{/* Account deactivated modal */}
+			{accountDeactivated && (
+				<div className={`${styles["modal-backdrop"]} ${styles["modal-backdrop-top"]}`}>
+					<div
+						className={`${styles["modal"]} ${styles["modal-small"]}`}
+						role="alertdialog"
+						aria-modal="true"
+						aria-labelledby="account-deactivated-title"
+						aria-describedby="account-deactivated-text"
+					>
+						<div className={styles["modal-head"]}>
+							<h2 id="account-deactivated-title">Account Deactivated</h2>
+						</div>
+
+						<div className={styles["modal-body"]}>
+							<p id="account-deactivated-text" className={styles["modal-note"]}>
+								Your account has been deactivated by the administrator.
+								Please contact the administrator for assistance.
+							</p>
+
+							<div className={styles["modal-actions"]}>
+								<button
+									type="button"
+									className={styles["modal-ok"]}
+									autoFocus
+									onClick={handleAccountDeactivatedOk}
 								>
 									Okay
 								</button>

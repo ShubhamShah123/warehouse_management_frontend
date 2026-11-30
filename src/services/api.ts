@@ -16,3 +16,5 @@ export const AVAILABLE_LOCATIONS_URL = `${API_BASE_URL}/warehouse/available-loca
 
 export const UNLOAD_PALLET_URL = `${API_BASE_URL}/warehouse/unload-pallet`;
 export const LOAD_PALLET_URL = `${API_BASE_URL}/warehouse/load-pallet`;
+
+export const ADMIN_USERS_LIST = `${API_BASE_URL}/auth/users`;

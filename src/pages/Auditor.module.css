@@ -143,8 +143,15 @@
   color: #a3a3a3;
 }
 
-.card-head-split {
+/* .card-head-split {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+} */
+ .card-head-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   align-items: center;
   justify-content: space-between;
 }
@@ -234,12 +241,13 @@
 }
 
 /* ---------- Main grid ---------- */
+/* ---------- Main grid ---------- */
 .grid {
   display: grid;
   grid-template-columns: 24% 1fr 1fr;
   grid-template-areas:
-    "usage overview overview"
-    "sellers inventory cities";
+    "usage overview pallets"
+    "sellers inventory userinfo";
   gap: 16px;
 }
 
@@ -256,10 +264,22 @@
 }
 
 .cities {
-  grid-area: cities;
+  grid-area: pallets;
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+.userinfo {
+  grid-area: userinfo;
+  display: flex;
+  flex-direction: column;
+  min-height: 200px;
+}
+
+.userinfo-body {
+  flex: 1;
+  padding: 16px 20px;
 }
 
 /* ---------- Usage (pie chart) ---------- */
@@ -689,9 +709,9 @@
     grid-template-columns: 1fr 1fr;
     grid-template-areas:
       "usage usage"
-      "overview overview"
-      "sellers sellers"
-      "inventory cities";
+      "overview pallets"
+      "sellers userinfo"
+      "inventory inventory";
   }
 }
 
@@ -732,6 +752,21 @@
 
   .sidebar {
     display: none;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "usage"
+      "overview"
+      "pallets"
+      "sellers"
+      "inventory"
+      "userinfo";
+  }
+
+  .pallet-grid {
+    grid-template-rows: none;
+    grid-auto-rows: 36px;
   }
 }
 

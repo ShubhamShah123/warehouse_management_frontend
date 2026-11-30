@@ -306,6 +306,11 @@
   border-color: #4caf7d;
 }
 
+.map-cell-occupied {
+  color: #e68b8b;
+  background: rgba(224, 102, 102, 0.14);
+  border-color: #e06666;
+}
 .map-cell-transfer {
   color: #e6e6e6;
   background: transparent;
@@ -345,7 +350,49 @@
 }
 
 /* ---------- Shuttle information items ---------- */
+.shuttle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  font: inherit;
+  text-align: left;
+  color: #e6e6e6;
+  background: transparent;
+  border: 1px solid #3a3a3a;
+  border-radius: 2px;
+  cursor: pointer;
+}
 
+.shuttle-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: #8e8e8e;
+}
+
+.shuttle-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.shuttle-btn strong {
+  display: block;
+  font-size: 1rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+
+.shuttle-btn span {
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8a8a8a;
+}
+
+.shuttle-battery {
+  text-align: right;
+}
 .shuttle-item {
   display: flex;
   flex-direction: column;
@@ -617,6 +664,18 @@
   letter-spacing: 0.08em;
   border: 1px solid;
   border-radius: 2px;
+}
+
+.modal-badge-free {
+  color: #7fd1a3;
+  background: rgba(76, 175, 125, 0.14);
+  border-color: #4caf7d;
+}
+
+.modal-badge-occupied {
+  color: #f09a9a;
+  background: rgba(224, 102, 102, 0.18);
+  border-color: #e06666;
 }
 
 .modal-badge-neutral {

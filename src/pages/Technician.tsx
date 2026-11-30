@@ -12,7 +12,7 @@ import {
 	UNLOAD_PALLET_URL,
 	LOAD_PALLET_URL
 } from "../services/api";
-import "./Technician.css";
+import styles from "./Technician.module.css";
 
 const columns = ["A", "B", "C", "D", "E"];
 const rows = [1, 2, 3, 4, 5];
@@ -141,11 +141,6 @@ function Technician() {
 	const [loadInProgress, setLoadInProgress] = useState(false);
 	const [loadMessage, setLoadMessage] = useState("");
 
-	// Unload in progress
-	const [unloadInProgress, setUnloadInProgress] = useState(false);
-	const [unloadMessage, setUnloadMessage] = useState("");
-	const [unloadError, setUnloadError] = useState<string | null>(null);
-	const [unloadCompleted, setUnloadCompleted] = useState(false);
 
 
 	const [uiBusyShuttleId, setUiBusyShuttleId] = useState<number | null>(null);
@@ -564,7 +559,7 @@ function Technician() {
 			});
 
 			const [data] = await Promise.all([unloadRes, progSequence()]);
-			
+
 			setSelectedLocation({
 				...location,
 				is_occupied: false,
@@ -574,8 +569,8 @@ function Technician() {
 			await new Promise(resolve => setTimeout(resolve, 2500));
 			setUnloadMessage(`Storage Location ${locationCode} is FREE`)
 			setUnloadCompleted(true)
-			
-			
+
+
 		} 
 		catch (error) {
 			// clearInterval(progTimer)
@@ -683,7 +678,7 @@ function Technician() {
 
 	useEffect(() => {
 		fetchSummary();
-		
+
 		// implementing 5 second polling
 		const interval = setInterval(() => {
 			fetchSummary();
@@ -712,13 +707,15 @@ function Technician() {
 	// };
 
 	return (
-		<div className="dash-shell">
-			<div className="dash-main">
-				<header className="topbar">
-					<div className="menu-wrap" ref={menuRef}>
+		<div className={styles["dash-shell"]}>
+			<div className={styles["dash-main"]}>
+				<header className={styles["topbar"]}>
+					<div className={styles["menu-wrap"]} ref={menuRef}>
 						<button
 							type="button"
-							className={menuOpen ? "icon-btn icon-btn-open" : "icon-btn"}
+							className={menuOpen
+								? `${styles["icon-btn"]} ${styles["icon-btn-open"]}`
+								: styles["icon-btn"]}
 							aria-label="Settings"
 							aria-haspopup="menu"
 							aria-expanded={menuOpen}
@@ -731,8 +728,8 @@ function Technician() {
 						</button>
 
 						{menuOpen && (
-							<div className="dropdown" role="menu">
-								<div className="dropdown-user">
+							<div className={styles["dropdown"]} role="menu">
+								<div className={styles["dropdown-user"]}>
 									<strong>{fullName}</strong>
 									<span>{user?.role}</span>
 								</div>
@@ -740,7 +737,7 @@ function Technician() {
 								<button
 									type="button"
 									role="menuitem"
-									className="dropdown-item"
+									className={styles["dropdown-item"]}
 									onClick={handleProfile}
 								>
 									Profile
@@ -749,7 +746,7 @@ function Technician() {
 								<button
 									type="button"
 									role="menuitem"
-									className="dropdown-item dropdown-item-last"
+									className={`${styles["dropdown-item"]} ${styles["dropdown-item-last"]}`}
 									onClick={handleLogout}
 								>
 									Logout
@@ -759,30 +756,30 @@ function Technician() {
 					</div>
 				</header>
 
-				<section className="stats">
-					<div className="card stat">
-						<div className="stat-item">
+				<section className={styles["stats"]}>
+					<div className={`${styles["card"]} ${styles["stat"]}`}>
+						<div className={styles["stat-item"]}>
 							<strong>{summary?.total_storage_locations ?? "--"}</strong>
 							<span>Total Storage Locations</span>
 						</div>
 					</div>
 
-					<div className="card stat">
-						<div className="stat-item">
+					<div className={`${styles["card"]} ${styles["stat"]}`}>
+						<div className={styles["stat-item"]}>
 							<strong>{summary?.occupied_locations ?? "--"}</strong>
 							<span>Occupied Locations</span>
 						</div>
 					</div>
 
-					<div className="card stat">
-						<div className="stat-item">
+					<div className={`${styles["card"]} ${styles["stat"]}`}>
+						<div className={styles["stat-item"]}>
 							<strong>{summary?.free_locations ?? "--"}</strong>
 							<span>Free Locations</span>
 						</div>
 					</div>
 
-					<div className="card stat">
-						<div className="stat-item">
+					<div className={`${styles["card"]} ${styles["stat"]}`}>
+						<div className={styles["stat-item"]}>
 							<strong>
 								{summary ? `${summary.occupied_percentage}%` : "--"}
 							</strong>
@@ -792,40 +789,40 @@ function Technician() {
 
 					<button
 						type="button"
-						className="card stat load-btn"
+						className={`${styles["card"]} ${styles["stat"]} ${styles["load-btn"]}`}
 						onClick={handleLoadClick}
 					>
 						<strong>LOAD</strong>
 					</button>
 				</section>
 
-				<section className="technician-grid">
-					<div className="card overview">
-						<div className="card-head card-head-split">
-							<span className="map-summary">
+				<section className={styles["technician-grid"]}>
+					<div className={`${styles["card"]} ${styles["overview"]}`}>
+						<div className={`${styles["card-head"]} ${styles["card-head-split"]}`}>
+							<span className={styles["map-summary"]}>
 								Free {summary?.free_locations ?? "--"} · Occupied{" "}
 								{summary?.occupied_locations ?? "--"}
 							</span>
 							<h2>Warehouse Map</h2>
 						</div>
 
-						<div className="overview-body">
+						<div className={styles["overview-body"]}>
 							<div
-								className="map-grid"
+								className={styles["map-grid"]}
 								role="group"
 								aria-label="Warehouse floor"
 							>
 								<span />
 
 								{columns.map((col) => (
-									<span className="map-axis" key={col}>
+									<span className={styles["map-axis"]} key={col}>
 										{col}
 									</span>
 								))}
 
 								{rows.map((row) => (
 									<Fragment key={row}>
-										<span className="map-axis">{row}</span>
+										<span className={styles["map-axis"]}>{row}</span>
 
 										{columns.map((col) => {
 											const id = `${col}${row}`;
@@ -852,7 +849,7 @@ function Technician() {
 											return (
 												<button
 													type="button"
-													className={`map-cell map-cell-${state}`}
+													className={[styles["map-cell"], styles[`map-cell-${state}`]].join(" ")}
 													key={id}
 													title={tooltip}
 													aria-label={`${id}: ${statusText}`}
@@ -868,28 +865,28 @@ function Technician() {
 								))}
 							</div>
 
-							<div className="overview-legend">
+							<div className={styles["overview-legend"]}>
 								<span>
-									<i className="swatch swatch-free" /> Free
+									<i className={`${styles["swatch"]} ${styles["swatch-free"]}`} /> Free
 								</span>
 								<span>
-									<i className="swatch swatch-occupied" /> Occupied
+									<i className={`${styles["swatch"]} ${styles["swatch-occupied"]}`} /> Occupied
 								</span>
 								<span>
-									<i className="swatch swatch-transfer" /> Transfer point (A1)
+									<i className={`${styles["swatch"]} ${styles["swatch-transfer"]}`} /> Transfer point (A1)
 								</span>
 							</div>
 						</div>
 					</div>
 
-					<div className="card shuttles">
-						<div className="card-head">
+					<div className={`${styles["card"]} ${styles["sellers"]}`}>
+						<div className={styles["card-head"]}>
 							<h2>Shuttle Information</h2>
 						</div>
 
-						<ul className="shuttle-list">
+						<ul className={styles["shuttle-list"]}>
 							{shuttles.length === 0 ? (
-								<li className="shuttle-empty">
+								<li className={styles["shuttle-empty"]}>
 									No shuttles found.
 								</li>
 							) : (
@@ -903,20 +900,23 @@ function Technician() {
 										<li key={shuttle.id}>
 											<button
 												type="button"
-												className="shuttle-btn"
+												className={styles["shuttle-btn"]}
 												onClick={() => handleShuttleClick(shuttle)}
 											>
 												<div>
 													<strong>{shuttle.shuttle_number}</strong>
 
 													<span
-														className={`shuttle-status shuttle-status-${displayStatus.toLowerCase()}`}
+														className={[
+															styles["shuttle-status"],
+															styles[`shuttle-status-${displayStatus.toLowerCase()}`],
+														].join(" ")}
 													>
 														{displayStatus}
 													</span>
 												</div>
 
-												<div className="shuttle-battery">
+												<div className={styles["shuttle-battery"]}>
 													<strong>
 														{shuttle.battery_percentage}%
 													</strong>
@@ -930,14 +930,14 @@ function Technician() {
 						</ul>
 					</div>
 
-					<div className="card pallets">
-						<div className="card-head">
+					<div className={`${styles["card"]} ${styles["pallets"]}`}>
+						<div className={styles["card-head"]}>
 							<h2>Pallet Information</h2>
 						</div>
 
-						<div className="pallet-grid">
+						<div className={styles["pallet-grid"]}>
 							{pallets.length === 0 ? (
-								<p className="pallet-empty">No pallets found.</p>
+								<p className={styles["pallet-empty"]}>No pallets found.</p>
 							) : (
 								pallets.map((pallet) => {
 									const inStorage = storedPalletIds.has(pallet.id);
@@ -947,11 +947,12 @@ function Technician() {
 											key={pallet.id}
 											type="button"
 											onClick={() => handlePalletClick(pallet)}
-											className={`pallet-item ${
+											className={[
+												styles["pallet-item"],
 												inStorage
-													? "pallet-item-stored"
-													: "pallet-item-free"
-											}`}
+													? styles["pallet-item-stored"]
+													: styles["pallet-item-free"],
+											].join(" ")}
 											title={`${pallet.pallet_number} · ${
 												inStorage ? "In storage" : "Free"
 											}`}
@@ -963,12 +964,12 @@ function Technician() {
 							)}
 						</div>
 
-						<div className="overview-legend pallet-legend">
+						<div className={`${styles["overview-legend"]} ${styles["pallet-legend"]}`}>
 							<span>
-								<i className="swatch swatch-occupied" /> In storage
+								<i className={`${styles["swatch"]} ${styles["swatch-occupied"]}`} /> In storage
 							</span>
 							<span>
-								<i className="swatch swatch-free" /> Free
+								<i className={`${styles["swatch"]} ${styles["swatch-free"]}`} /> Free
 							</span>
 						</div>
 					</div>
@@ -977,15 +978,15 @@ function Technician() {
 
 			{/* Single details modal */}
 			{modalOpen && (
-				<div className="modal-backdrop" onMouseDown={closeModal}>
+				<div className={styles["modal-backdrop"]} onMouseDown={closeModal}>
 					<div
-						className="modal"
+						className={styles["modal"]}
 						role="dialog"
 						aria-modal="true"
 						aria-labelledby="details-modal-title"
 						onMouseDown={(e) => e.stopPropagation()}
 					>
-						<div className="modal-head">
+						<div className={styles["modal-head"]}>
 							<h2 id="details-modal-title">
 								{modalType === "location" &&
 									`Location ${selectedLocation?.code ?? ""}`}
@@ -1000,7 +1001,7 @@ function Technician() {
 							<button
 								ref={closeBtnRef}
 								type="button"
-								className="icon-btn modal-close"
+								className={`${styles["icon-btn"]} ${styles["modal-close"]}`}
 								aria-label="Close"
 								onClick={closeModal}
 							>
@@ -1010,20 +1011,21 @@ function Technician() {
 							</button>
 						</div>
 
-						<div className="modal-body">
+						<div className={styles["modal-body"]}>
 							{/* Location details */}
 							{modalType === "location" && selectedLocation && (
 							<>
 								{/* Location Section */}
-								<section className="modal-section">
+								<section className={styles["modal-section"]}>
 								<h3>
 									Location
 									<span
-									className={`modal-badge ${
+									className={[
+										styles["modal-badge"],
 										selectedLocation.is_occupied
-										? "modal-badge-occupied"
-										: "modal-badge-free"
-									}`}
+											? styles["modal-badge-occupied"]
+											: styles["modal-badge-free"],
+									].join(" ")}
 									>
 									{selectedLocation.is_occupied ? "Occupied" : "Free"}
 									</span>
@@ -1054,7 +1056,7 @@ function Technician() {
 								</section>
 
 								{/* Pallet Section */}
-								<section className="modal-section">
+								<section className={styles["modal-section"]}>
 								<h3>Pallet</h3>
 
 								{selectedLocation.pallet ? (
@@ -1077,27 +1079,27 @@ function Technician() {
 									</div>
 									</dl>
 								) : (
-									<p className="modal-note">No pallet in this location.</p>
+									<p className={styles["modal-note"]}>No pallet in this location.</p>
 								)}
 								{(unloadInProgress || unloadMessage) && (
-									<div className="unload-progress">
-										<p className="unload-progress-message">
-											{unloadInProgress && <span className="progress-spinner" />}
+									<div className={styles["unload-progress"]}>
+										<p className={styles["unload-progress-message"]}>
+											{unloadInProgress && <span className={styles["progress-spinner"]} />}
 											{unloadMessage}
 										</p>
 									</div>
 								)}
 
 								{unloadError && (
-									<p className="unload-error">
+									<p className={styles["unload-error"]}>
 										{unloadError}
 									</p>
 								)}
 								{selectedLocation.is_occupied && (
-									<div className="modal-actions">
+									<div className={styles["modal-actions"]}>
 										<button
 											type="button"
-											className="modal-ok"
+											className={styles["modal-ok"]}
 											onClick={() => {
 												if (selectedLocation){
 													handleUnload(selectedLocation)
@@ -1115,15 +1117,17 @@ function Technician() {
 
 							{/* Shuttle details */}
 							{modalType === "shuttle" && selectedShuttle && (
-								<section className="modal-section">
+								<section className={styles["modal-section"]}>
 									<h3>
 										Shuttle
-										<span className={`modal-badge shuttle-status-${
-											(uiBusyShuttleId === selectedShuttle.id
-												? "BUSY"
-												: selectedShuttle.status
-											).toLowerCase()
-										}`}>
+										<span className={[
+											styles["modal-badge"],
+											styles[`shuttle-status-${(
+												uiBusyShuttleId === selectedShuttle.id
+													? "BUSY"
+													: selectedShuttle.status
+											).toLowerCase()}`],
+										].join(" ")}>
 											{uiBusyShuttleId === selectedShuttle.id
 												? "BUSY"
 												: selectedShuttle.status}
@@ -1150,15 +1154,15 @@ function Technician() {
 									</dl>
 
 									<div
-										className="battery"
+										className={styles["battery"]}
 										role="img"
 										aria-label={`Battery ${selectedShuttle.battery_percentage}%`}
 									>
 										<div
 											className={
 												selectedShuttle.battery_percentage < 20
-													? "battery-fill battery-fill-low"
-													: "battery-fill"
+													? `${styles["battery-fill"]} ${styles["battery-fill-low"]}`
+													: styles["battery-fill"]
 											}
 											style={{
 												width: `${Math.min(
@@ -1178,28 +1182,29 @@ function Technician() {
 							{modalType === "pallet" && (
 								<>
 									{modalLoading && (
-										<p className="modal-note">
+										<p className={styles["modal-note"]}>
 											Loading pallet information...
 										</p>
 									)}
 
 									{modalError && (
-										<p className="modal-note modal-error">
+										<p className={`${styles["modal-note"]} ${styles["modal-error"]}`}>
 											{modalError}
 										</p>
 									)}
 
 									{!modalLoading && selectedPallet && (
 										<>
-											<section className="modal-section">
+											<section className={styles["modal-section"]}>
 												<h3>
 													Pallet
 													<span
-														className={`modal-badge ${
+														className={[
+															styles["modal-badge"],
 															selectedPallet.is_occupied
-																? "modal-badge-occupied"
-																: "modal-badge-free"
-														}`}
+																? styles["modal-badge-occupied"]
+																: styles["modal-badge-free"],
+														].join(" ")}
 													>
 														{selectedPallet.is_occupied
 															? "In Storage"
@@ -1241,11 +1246,11 @@ function Technician() {
 															<dd>Empty pallet</dd>
 														</div>
 													)}
-													
+
 												</dl>
 											</section>
 
-											<section className="modal-section">
+											<section className={styles["modal-section"]}>
 												<h3>Location</h3>
 
 												{selectedPallet.location ? (
@@ -1268,7 +1273,7 @@ function Technician() {
 														</div>
 													</dl>
 												) : (
-													<p className="modal-note">
+													<p className={styles["modal-note"]}>
 														This pallet is not currently in storage.
 													</p>
 												)}
@@ -1281,26 +1286,26 @@ function Technician() {
 							{modalType === "load" && "Load Pallet" && (
 								<>
 									{modalLoading && (
-										<p className="modal-note">
+										<p className={styles["modal-note"]}>
 											Loading available pallets, products and locations...
 										</p>
 									)}
 
 									{modalError && (
-										<p className="modal-note modal-error">
+										<p className={`${styles["modal-note"]} ${styles["modal-error"]}`}>
 											{modalError}
 										</p>
 									)}
 
 									{!modalLoading && !modalError && (
 										<form
-											className="load-form"
+											className={styles["load-form"]}
 											onSubmit={(e) => {
 												e.preventDefault();
 												handleLoadSubmit();
 											}}
 										>
-											<div className="load-field">
+											<div className={styles["load-field"]}>
 												<label htmlFor="load-pallet">Pallet Number</label>
 												<select
 													id="load-pallet"
@@ -1321,7 +1326,7 @@ function Technician() {
 												)}
 											</div>
 
-											<div className="load-field">
+											<div className={styles["load-field"]}>
 												<label htmlFor="load-product">Product Name</label>
 												<select
 													id="load-product"
@@ -1338,7 +1343,7 @@ function Technician() {
 												</select>
 											</div>
 
-											<div className="load-field">
+											<div className={styles["load-field"]}>
 												<label htmlFor="load-barcode">Barcode</label>
 												<input
 													id="load-barcode"
@@ -1349,7 +1354,7 @@ function Technician() {
 												/>
 											</div>
 
-											<div className="load-field">
+											<div className={styles["load-field"]}>
 												<label htmlFor="load-quantity">Quantity</label>
 												<input
 													id="load-quantity"
@@ -1363,7 +1368,7 @@ function Technician() {
 												/>
 											</div>
 
-											<div className="load-field">
+											<div className={styles["load-field"]}>
 												<label htmlFor="load-location">
 													Destination Storage Location
 												</label>
@@ -1382,17 +1387,17 @@ function Technician() {
 												</select>
 											</div>
 											{(loadInProgress || loadMessage) && (
-												<div className="unload-progress">
-													<p className="unload-progress-message">
-														{loadInProgress && <span className="progress-spinner" />}
+												<div className={styles["unload-progress"]}>
+													<p className={styles["unload-progress-message"]}>
+														{loadInProgress && <span className={styles["progress-spinner"]} />}
 														{loadMessage}
 													</p>
 												</div>
 											)}
-											<div className="modal-actions">
+											<div className={styles["modal-actions"]}>
 												<button
 													type="button"
-													className="modal-ok"
+													className={styles["modal-ok"]}
 													onClick={closeModal}
 												>
 													Cancel
@@ -1400,7 +1405,7 @@ function Technician() {
 
 												<button
 													type="submit"
-													className="modal-ok"
+													className={styles["modal-ok"]}
 													disabled={loadInProgress || unloadInProgress}
 												>
 													{loadInProgress ? "Loading" : "Load"}
@@ -1417,27 +1422,27 @@ function Technician() {
 
 			{/* Session timed out modal */}
 			{sessionExpired && (
-				<div className="modal-backdrop modal-backdrop-top">
+				<div className={`${styles["modal-backdrop"]} ${styles["modal-backdrop-top"]}`}>
 					<div
-						className="modal modal-small"
+						className={`${styles["modal"]} ${styles["modal-small"]}`}
 						role="alertdialog"
 						aria-modal="true"
 						aria-labelledby="session-title"
 						aria-describedby="session-text"
 					>
-						<div className="modal-head">
+						<div className={styles["modal-head"]}>
 							<h2 id="session-title">Session timed out</h2>
 						</div>
 
-						<div className="modal-body">
-							<p id="session-text" className="modal-note">
+						<div className={styles["modal-body"]}>
+							<p id="session-text" className={styles["modal-note"]}>
 								Your session has timed out. Please log in again.
 							</p>
 
-							<div className="modal-actions">
+							<div className={styles["modal-actions"]}>
 								<button
 									type="button"
-									className="modal-ok"
+									className={styles["modal-ok"]}
 									autoFocus
 									onClick={handleSessionOk}
 								>

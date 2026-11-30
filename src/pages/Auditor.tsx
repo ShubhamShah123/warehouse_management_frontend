@@ -1,3 +1,4 @@
+
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { clearSession, getSession } from "../services/auth";
@@ -8,7 +9,7 @@ import {
 	DASHBOARD_OCCUPANCY_HISTORY_URL,
 	DASHBAORD_PALLETS_LIST_URL
 } from "../services/api";
-import "./Auditor.css";
+import styles from "./Auditor.module.css";
 
 const columns = ["A", "B", "C", "D", "E"];
 const rows = [1, 2, 3, 4, 5];
@@ -156,7 +157,7 @@ const formatShortDate = (dateStr: string): string => {
 	});
 };
 
-function Home() {
+function Auditor() {
 	const navigate = useNavigate();
 	const token = getSession()?.access;
 
@@ -577,14 +578,18 @@ function Home() {
 			: 0;
 
 	return (
-		<div className="dash-shell">
-			<div className="dash-main">
-				<header className="topbar">
-					<div className="topbar-left">
-						<div className="menu-wrap" ref={menuRef}>
+		<div className={styles["dash-shell"]}>
+			<div className={styles["dash-main"]}>
+				<header className={styles["topbar"]}>
+					<div className={styles["topbar-left"]}>
+						<div className={styles["menu-wrap"]} ref={menuRef}>
 							<button
 								type="button"
-								className={menuOpen ? "icon-btn icon-btn-open" : "icon-btn"}
+								className={
+									menuOpen
+										? `${styles["icon-btn"]} ${styles["icon-btn-open"]}`
+										: styles["icon-btn"]
+								}
 								aria-label="Settings"
 								aria-haspopup="menu"
 								aria-expanded={menuOpen}
@@ -597,8 +602,8 @@ function Home() {
 							</button>
 
 							{menuOpen && (
-								<div className="dropdown" role="menu">
-									<div className="dropdown-user">
+								<div className={styles["dropdown"]} role="menu">
+									<div className={styles["dropdown-user"]}>
 										<strong>{fullName}</strong>
 										<span>{user?.role}</span>
 									</div>
@@ -606,7 +611,7 @@ function Home() {
 									<button
 										type="button"
 										role="menuitem"
-										className="dropdown-item"
+										className={styles["dropdown-item"]}
 										onClick={handleProfile}
 									>
 										Profile
@@ -615,7 +620,7 @@ function Home() {
 									<button
 										type="button"
 										role="menuitem"
-										className="dropdown-item dropdown-item-last"
+										className={`${styles["dropdown-item"]} ${styles["dropdown-item-last"]}`}
 										onClick={handleLogout}
 									>
 										Logout
@@ -624,13 +629,13 @@ function Home() {
 							)}
 						</div>
 
-						<button type="button" className="icon-btn" aria-label="Notifications">
+						<button type="button" className={styles["icon-btn"]} aria-label="Notifications">
 							<svg viewBox="0 0 24 24">
 								<path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4l2-2zM10 21h4" />
 							</svg>
 						</button>
 
-						<button type="button" className="icon-btn" aria-label="Fullscreen">
+						<button type="button" className={styles["icon-btn"]} aria-label="Fullscreen">
 							<svg viewBox="0 0 24 24">
 								<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
 							</svg>
@@ -638,8 +643,8 @@ function Home() {
 					</div>
 				</header>
 
-				<section className="stats">
-					<div className="card period-card">
+				<section className={styles["stats"]}>
+					<div className={`${styles["card"]} ${styles["period-card"]}`}>
 						<label htmlFor="period">Time Period</label>
 						<input
 							type="date"
@@ -652,47 +657,47 @@ function Home() {
 						</button>
 					</div>
 
-					<div className="card stat">
-						<div className="stat-item">
+					<div className={`${styles["card"]} ${styles["stat"]}`}>
+						<div className={styles["stat-item"]}>
 							<strong>{summary?.total_storage_locations ?? "--"}</strong>
 							<span>Total Storage Locations</span>
 						</div>
 					</div>
 
-					<div className="card stat">
-						<div className="stat-item">
+					<div className={`${styles["card"]} ${styles["stat"]}`}>
+						<div className={styles["stat-item"]}>
 							<strong>{summary?.occupied_locations ?? "--"}</strong>
 							<span>Occupied Locations</span>
 						</div>
 					</div>
 
-					<div className="card stat">
-						<div className="stat-item">
+					<div className={`${styles["card"]} ${styles["stat"]}`}>
+						<div className={styles["stat-item"]}>
 							<strong>{summary?.free_locations ?? "--"}</strong>
 							<span>Free Locations</span>
 						</div>
 					</div>
 
-					<div className="card stat">
-						<div className="stat-item">
+					<div className={`${styles["card"]} ${styles["stat"]}`}>
+						<div className={styles["stat-item"]}>
 							<strong>{occupiedPct}%</strong>
 							<span>Occupancy Percentage</span>
 						</div>
 					</div>
 				</section>
 
-				<section className="grid">
-					<div className="card usage">
-						<div className="card-head">
+				<section className={styles["grid"]}>
+					<div className={`${styles["card"]} ${styles["usage"]}`}>
+						<div className={styles["card-head"]}>
 							<h2>Storage usage</h2>
 						</div>
 
-						<div className="usage-body">
-							<div className="pie-wrap">
+						<div className={styles["usage-body"]}>
+							<div className={styles["pie-wrap"]}>
 								<svg
 									viewBox="0 0 260 260"
 									preserveAspectRatio="xMidYMid meet"
-									className="pie"
+									className={styles["pie"]}
 									role="img"
 									aria-label={`Occupied ${occupiedLocationsCount} of ${totalLocations} locations`}
 								>
@@ -719,10 +724,10 @@ function Home() {
 								</svg>
 							</div>
 
-							<div className="usage-foot">
+							<div className={styles["usage-foot"]}>
 								<div>
 									<span>
-										<i className="swatch swatch-free" /> Free
+										<i className={`${styles["swatch"]} ${styles["swatch-free"]}`} /> Free
 									</span>
 									<strong>
 										{summary
@@ -733,7 +738,7 @@ function Home() {
 
 								<div>
 									<span>
-										<i className="swatch swatch-occupied" /> Occupied
+										<i className={`${styles["swatch"]} ${styles["swatch-occupied"]}`} /> Occupied
 									</span>
 									<strong>
 										{summary
@@ -745,28 +750,28 @@ function Home() {
 						</div>
 					</div>
 
-					<div className="card overview">
-						<div className="card-head card-head-split">
-							<span className="map-summary">
+					<div className={`${styles["card"]} ${styles["overview"]}`}>
+						<div className={`${styles["card-head"]} ${styles["card-head-split"]}`}>
+							<span className={styles["map-summary"]}>
 								Free {freeCount} · Occupied {occupiedCount}
 							</span>
 							<h2>Data For: {formatDate(summary?.date)}</h2>
 							<h2>Warehouse Map</h2>
 						</div>
 
-						<div className="overview-body">
-							<div className="map-grid" role="group" aria-label="Warehouse floor">
+						<div className={styles["overview-body"]}>
+							<div className={styles["map-grid"]} role="group" aria-label="Warehouse floor">
 								<span />
 
 								{columns.map((col) => (
-									<span className="map-axis" key={col}>
+									<span className={styles["map-axis"]} key={col}>
 										{col}
 									</span>
 								))}
 
 								{rows.map((row) => (
 									<Fragment key={row}>
-										<span className="map-axis">{row}</span>
+										<span className={styles["map-axis"]}>{row}</span>
 
 										{columns.map((col) => {
 											const id = `${col}${row}`;
@@ -793,7 +798,7 @@ function Home() {
 											return (
 												<button
 													type="button"
-													className={`map-cell map-cell-${state}`}
+													className={`${styles["map-cell"]} ${styles[`map-cell-${state}`]}`}
 													key={id}
 													title={tooltip}
 													aria-label={`${id}: ${statusText}`}
@@ -809,41 +814,41 @@ function Home() {
 								))}
 							</div>
 
-							<div className="overview-legend">
+							<div className={styles["overview-legend"]}>
 								<span>
-									<i className="swatch swatch-free" /> Free
+									<i className={`${styles["swatch"]} ${styles["swatch-free"]}`} /> Free
 								</span>
 								<span>
-									<i className="swatch swatch-occupied" /> Occupied
+									<i className={`${styles["swatch"]} ${styles["swatch-occupied"]}`} /> Occupied
 								</span>
 								<span>
-									<i className="swatch swatch-transfer" /> Transfer point (A1)
+									<i className={`${styles["swatch"]} ${styles["swatch-transfer"]}`} /> Transfer point (A1)
 								</span>
 							</div>
 						</div>
 					</div>
 
-					<div className="card sellers">
-						<div className="card-head">
+					<div className={`${styles["card"]} ${styles["sellers"]}`}>
+						<div className={styles["card-head"]}>
 							<h2>Shuttle Information</h2>
 						</div>
 
-						<ul className="shuttle-list">
+						<ul className={styles["shuttle-list"]}>
 							{shuttles.length === 0 ? (
-								<li className="shuttle-empty">No shuttles found.</li>
+								<li className={styles["shuttle-empty"]}>No shuttles found.</li>
 							) : (
 								shuttles.map((shuttle) => (
 									<li key={shuttle.id}>
 										<button
 											type="button"
-											className="shuttle-btn"
+											className={styles["shuttle-btn"]}
 											onClick={() => handleShuttleClick(shuttle)}
 										>
 											<div>
 												<strong>{shuttle.shuttle_number}</strong>
 												<span>{shuttle.status}</span>
 											</div>
-											<div className="shuttle-battery">
+											<div className={styles["shuttle-battery"]}>
 												<strong>{shuttle.battery_percentage}%</strong>
 												<span>Battery</span>
 											</div>
@@ -854,23 +859,23 @@ function Home() {
 						</ul>
 					</div>
 
-					<div className="card inventory">
-						<div className="card-head">
+					<div className={`${styles["card"]} ${styles["inventory"]}`}>
+						<div className={styles["card-head"]}>
 							<h2>Occupancy History</h2>
 						</div>
 
-						<div className="chart-body">
-							<div className="chart-legend">
+						<div className={styles["chart-body"]}>
+							<div className={styles["chart-legend"]}>
 								<span>
 									<i
-										className="swatch swatch-line"
+										className={`${styles["swatch"]} ${styles["swatch-line"]}`}
 										style={{ background: OCCUPIED_COLOR }}
 									/>{" "}
 									Occupied
 								</span>
 								<span>
 									<i
-										className="swatch swatch-line"
+										className={`${styles["swatch"]} ${styles["swatch-line"]}`}
 										style={{ background: FREE_COLOR }}
 									/>{" "}
 									Free
@@ -878,14 +883,14 @@ function Home() {
 							</div>
 
 							{historyPoints.length === 0 ? (
-								<p className="chart-empty">
+								<p className={styles["chart-empty"]}>
 									{historyLoading ? "Loading..." : "No history data."}
 								</p>
 							) : (
 								<svg
 									viewBox={`0 0 ${CHART_W} ${CHART_H}`}
 									preserveAspectRatio="xMidYMid meet"
-									className="line-chart"
+									className={styles["line-chart"]}
 									role="img"
 									aria-label={`Occupied and free locations over the last ${historyPoints.length} days`}
 								>
@@ -985,8 +990,8 @@ function Home() {
 								</svg>
 							)}
 
-							<div className="cities-foot">
-								<div className="foot-group">
+							<div className={styles["cities-foot"]}>
+								<div className={styles["foot-group"]}>
 									<select
 										aria-label="Number of days"
 										value={historyDays}
@@ -1011,18 +1016,18 @@ function Home() {
 						</div>
 					</div>
 
-					<div className="card cities">
-						<div className="card-head">
+					<div className={`${styles["card"]} ${styles["cities"]}`}>
+						<div className={styles["card-head"]}>
 							<h2>Pallet Information</h2>
-							<div className="overview-legend">
-								<span><i className="swatch swatch-occupied" /> In storage</span>
-								<span><i className="swatch swatch-free" /> Free</span>
+							<div className={styles["overview-legend"]}>
+								<span><i className={`${styles["swatch"]} ${styles["swatch-occupied"]}`} /> In storage</span>
+								<span><i className={`${styles["swatch"]} ${styles["swatch-free"]}`} /> Free</span>
 							</div>
 						</div>
 
-						<div className="pallet-grid">
+						<div className={styles["pallet-grid"]}>
 							{pallets.length === 0 ? (
-								<p className="pallet-empty">No pallets found.</p>
+								<p className={styles["pallet-empty"]}>No pallets found.</p>
 							) : (
 								pallets.map((pallet) => {
 								const inStorage = storedPalletIds.has(pallet.id);
@@ -1031,8 +1036,10 @@ function Home() {
 									<button
 										key={pallet.id}
 										type="button"
-										className={`pallet-button ${
-											inStorage ? "pallet-button-stored" : "pallet-button-free"
+										className={`${styles["pallet-button"]} ${
+											inStorage
+												? styles["pallet-button-stored"]
+												: styles["pallet-button-free"]
 										}`}
 										onClick={() => handlePalletClick(pallet)}
 										title={`${pallet.pallet_number} · ${inStorage ? "In storage" : "Free"}`}
@@ -1045,20 +1052,27 @@ function Home() {
 							)}
 						</div>
 					</div>
+          {/* <div className={`${styles["card"]} ${styles["userinfo"]}`}> */}
+            {/* <div className={styles["card-head"]}>
+              <h2>User Information</h2>
+            </div>
+
+            <div className={styles["userinfo-body"]} /> */}
+          {/* </div> */}
 				</section>
 			</div>
 
 			{/* Cell / shuttle / pallet details modal */}
 			{modalOpen && (
-				<div className="modal-backdrop" onMouseDown={closeModal}>
+				<div className={styles["modal-backdrop"]} onMouseDown={closeModal}>
 					<div
-						className="modal"
+						className={styles["modal"]}
 						role="dialog"
 						aria-modal="true"
 						aria-labelledby="cell-modal-title"
 						onMouseDown={(e) => e.stopPropagation()}
 					>
-						<div className="modal-head">
+						<div className={styles["modal-head"]}>
 							<h2 id="cell-modal-title">
 								{modalType === "cell" && `Location ${selectedCode}`}
 								{modalType === "shuttle" &&
@@ -1068,7 +1082,7 @@ function Home() {
 							<button
 								ref={closeBtnRef}
 								type="button"
-								className="icon-btn modal-close"
+								className={`${styles["icon-btn"]} ${styles["modal-close"]}`}
 								aria-label="Close"
 								onClick={closeModal}
 							>
@@ -1078,28 +1092,28 @@ function Home() {
 							</button>
 						</div>
 
-						<div className="modal-body">
+						<div className={styles["modal-body"]}>
 							{modalType !== "shuttle" && cellLoading && (
-								<p className="modal-note">Loading...</p>
+								<p className={styles["modal-note"]}>Loading...</p>
 							)}
 							{modalType !== "shuttle" && cellError && (
-								<p className="modal-note modal-error">{cellError}</p>
+								<p className={`${styles["modal-note"]} ${styles["modal-error"]}`}>{cellError}</p>
 							)}
 
 							{modalType === "cell" && cellDetails && (
 								<>
-									<p className="modal-date">
+									<p className={styles["modal-date"]}>
 										{formatDate(cellDetails.date)}
 									</p>
 
-									<section className="modal-section">
+									<section className={styles["modal-section"]}>
 										<h3>
 											Location
 											<span
 												className={
 													cellDetails.location.is_occupied
-														? "modal-badge modal-badge-occupied"
-														: "modal-badge modal-badge-free"
+														? `${styles["modal-badge"]} ${styles["modal-badge-occupied"]}`
+														: `${styles["modal-badge"]} ${styles["modal-badge-free"]}`
 												}
 											>
 												{cellDetails.location.is_occupied
@@ -1116,7 +1130,7 @@ function Home() {
 										</dl>
 									</section>
 
-									<section className="modal-section">
+									<section className={styles["modal-section"]}>
 										<h3>Pallet</h3>
 										{cellDetails.pallet ? (
 											<dl>
@@ -1126,7 +1140,7 @@ function Home() {
 												<div><dt>Quantity</dt><dd>{cellDetails.pallet.quantity}</dd></div>
 											</dl>
 										) : (
-											<p className="modal-note">
+											<p className={styles["modal-note"]}>
 												No pallet in this location.
 											</p>
 										)}
@@ -1136,18 +1150,18 @@ function Home() {
 
 							{modalType === "pallet" && palletDetails && (
 								<>
-									<p className="modal-date">
+									<p className={styles["modal-date"]}>
 										{formatDate(palletDetails.date)}
 									</p>
 
-									<section className="modal-section">
+									<section className={styles["modal-section"]}>
 										<h3>
 											Pallet
 											<span
 												className={
 													palletDetails.is_occupied
-														? "modal-badge modal-badge-occupied"
-														: "modal-badge modal-badge-free"
+														? `${styles["modal-badge"]} ${styles["modal-badge-occupied"]}`
+														: `${styles["modal-badge"]} ${styles["modal-badge-free"]}`
 												}
 											>
 												{palletDetails.is_occupied
@@ -1169,18 +1183,18 @@ function Home() {
 										</dl>
 
 										<div
-											className="battery"
+											className={styles["battery"]}
 											role="img"
 											aria-label={`Quantity ${palletDetails.quantity} of ${palletDetails.capacity}`}
 										>
 											<div
-												className="battery-fill"
+												className={styles["battery-fill"]}
 												style={{ width: `${palletFillPct}%` }}
 											/>
 										</div>
 									</section>
 
-									<section className="modal-section">
+									<section className={styles["modal-section"]}>
 										<h3>Location</h3>
 										{palletDetails.location ? (
 											<dl>
@@ -1190,7 +1204,7 @@ function Home() {
 												<div><dt>Column</dt><dd>{palletDetails.location.column}</dd></div>
 											</dl>
 										) : (
-											<p className="modal-note">
+											<p className={styles["modal-note"]}>
 												This pallet is not in any location on this date.
 											</p>
 										)}
@@ -1199,10 +1213,10 @@ function Home() {
 							)}
 
 							{modalType === "shuttle" && selectedShuttle && (
-								<section className="modal-section">
+								<section className={styles["modal-section"]}>
 									<h3>
 										Shuttle
-										<span className="modal-badge modal-badge-neutral">
+										<span className={`${styles["modal-badge"]} ${styles["modal-badge-neutral"]}`}>
 											{selectedShuttle.status}
 										</span>
 									</h3>
@@ -1214,15 +1228,15 @@ function Home() {
 									</dl>
 
 									<div
-										className="battery"
+										className={styles["battery"]}
 										role="img"
 										aria-label={`Battery ${selectedShuttle.battery_percentage}%`}
 									>
 										<div
 											className={
 												selectedShuttle.battery_percentage < 20
-													? "battery-fill battery-fill-low"
-													: "battery-fill"
+													? `${styles["battery-fill"]} ${styles["battery-fill-low"]}`
+													: styles["battery-fill"]
 											}
 											style={{
 												width: `${Math.min(
@@ -1241,27 +1255,27 @@ function Home() {
 
 			{/* Session timed out modal */}
 			{sessionExpired && (
-				<div className="modal-backdrop modal-backdrop-top">
+				<div className={`${styles["modal-backdrop"]} ${styles["modal-backdrop-top"]}`}>
 					<div
-						className="modal modal-small"
+						className={`${styles["modal"]} ${styles["modal-small"]}`}
 						role="alertdialog"
 						aria-modal="true"
 						aria-labelledby="session-title"
 						aria-describedby="session-text"
 					>
-						<div className="modal-head">
+						<div className={styles["modal-head"]}>
 							<h2 id="session-title">Session timed out</h2>
 						</div>
 
-						<div className="modal-body">
-							<p id="session-text" className="modal-note">
+						<div className={styles["modal-body"]}>
+							<p id="session-text" className={styles["modal-note"]}>
 								Your session has timed out. Please log in again.
 							</p>
 
-							<div className="modal-actions">
+							<div className={styles["modal-actions"]}>
 								<button
 									type="button"
-									className="modal-ok"
+									className={styles["modal-ok"]}
 									autoFocus
 									onClick={handleSessionOk}
 								>
@@ -1276,4 +1290,4 @@ function Home() {
 	);
 }
 
-export default Home;
+export default Auditor;

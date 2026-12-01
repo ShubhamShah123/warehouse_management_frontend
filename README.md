@@ -302,11 +302,15 @@ https://warehouse-management-frontend-xi.vercel.app/
 **Backend API:**  
 https://warehousemanagementapi-production.up.railway.app/
 
+## Project Documentation
+
+- [Design Document (DESIGN.md)](DESIGN.md) – Architecture, database relationships, workflows, permissions, design decisions, and limitations.
+- [AI Usage Disclosure (AI_USAGE.md)](AI_USAGE.md) – AI tools used, tasks supported, verification steps, and developer responsibilities.
+- [Backend Repository](https://github.com/ShubhamShah123/warehouse_management_api) - Repository containing the description and details of the backend.
+
 ## Related Repository
 
 The backend is maintained separately and uses Django REST Framework. It is responsible for database operations, business logic, authentication, authorization, and warehouse data management.
-
-[Backend Repository](https://github.com/ShubhamShah123/warehouse_management_api)
 
 ---
 

@@ -1,5 +1,5 @@
-// export const API_BASE_URL = "http://127.0.0.1:8000";
-export const API_BASE_URL = "https://warehousemanagementapi-production.up.railway.app"
+// export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://warehousemanagementapi-production.up.railway.app"
 
 export const LOGIN_URL = `${API_BASE_URL}/auth/login`;
 export const PASSWORD_CHANGE_ACKNOWLEDGE_URL = `${API_BASE_URL}/auth/password-change/acknowledge`

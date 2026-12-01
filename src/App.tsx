@@ -7,6 +7,7 @@ import Auditor from "./pages/Auditor";
 import Admin from "./pages/Admin";
 import Technician from "./pages/Technician";
 import Login from "./pages/Login";
+import UserProfile from "./pages/UserProfile";
 
 function getRolePath(role: string) {
   switch (role) {
@@ -42,6 +43,16 @@ function RequireRole({
   return children;
 }
 
+function RequireAuth({ children }: { children: ReactNode }) {
+  const session = getSession();
+
+  if (!session) {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
+
 // Redirect logged-in users to their respective dashboards
 function RedirectIfLoggedIn({ children }: { children: ReactNode }) {
   const session = getSession();
@@ -54,6 +65,15 @@ function RedirectIfLoggedIn({ children }: { children: ReactNode }) {
 function App() {
   return (
     <Routes>
+      {/* Profile - accessible to all authenticated roles */}
+      <Route
+        path="/profile"
+        element={
+          <RequireAuth>
+            <UserProfile />
+          </RequireAuth>
+        }
+      />
       <Route
         path="/"
         element={

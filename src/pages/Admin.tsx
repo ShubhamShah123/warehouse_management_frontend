@@ -251,14 +251,14 @@ function Admin() {
 	// User list
 	const [userListData, setUserListData] = useState<UserList[]>([]);
 
-  // Editing user information
-  const [selectedUser, setSelectedUser] = useState<UserList | null>(null);
+  	// Editing user information
+	const [selectedUser, setSelectedUser] = useState<UserList | null>(null);
 
-  const [editUserFirstName, setEditUserFirstName] = useState("");
-  const [editUserLastName, setEditUserLastName] = useState("");
-  const [editUserRole, setEditUserRole] = useState("AUDITOR");
-  const [editUserPassword, setEditUserPassword] = useState("");
-  const [editUserActive, setEditUserActive] = useState("Yes");
+	const [editUserFirstName, setEditUserFirstName] = useState("");
+	const [editUserLastName, setEditUserLastName] = useState("");
+	const [editUserRole, setEditUserRole] = useState("AUDITOR");
+	const [editUserPassword, setEditUserPassword] = useState("");
+	const [editUserActive, setEditUserActive] = useState("Yes");
 
 	// Add User form
 	const [newUserFirstName, setNewUserFirstName] = useState("");
@@ -295,6 +295,11 @@ function Admin() {
 	// Pallets
 	const [pallets, setPallets] = useState<PalletListItem[]>([]);
 
+	// Browser Title:
+	useEffect(() => {
+		const role = getSession()?.user.role ?? "User";
+		document.title = `${role} - Dashboard`;
+	}, []);
 	// Close menu when clicking outside or pressing Escape
 	useEffect(() => {
 		if (!menuOpen) return;
@@ -336,6 +341,7 @@ function Admin() {
 	const handleProfile = () => {
 		setMenuOpen(false);
 		console.log("Profile clicked");
+		navigate("/profile");
 	};
 
 	const handleLogout = () => {

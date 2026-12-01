@@ -156,7 +156,7 @@ function Technician() {
 	const [unloadInProgress, setUnloadInProgress] = useState(false);
 	const [unloadMessage, setUnloadMessage] = useState("");
 	const [unloadError, setUnloadError] = useState<string | null>(null);
-	const [unloadCompleted, setUnloadCompleted] = useState(false);
+	const [, setUnloadCompleted] = useState(false);
 
 
 	const [uiBusyShuttleId, setUiBusyShuttleId] = useState<number | null>(null);
@@ -612,9 +612,9 @@ function Technician() {
 			return
 		}
 
-		const palletId = location.pallet?.id;
+		// const palletId = location.pallet?.id;
 		const palletNumber = location.pallet?.pallet_number;
-		const locationId = location.id;
+		// const locationId = location.id;
 		const locationCode = location.code;
 
 		// Select the first available shuttle, matching backend reservation order.
@@ -658,7 +658,7 @@ function Technician() {
 				return unloadData
 			});
 
-			const [data] = await Promise.all([unloadRes, progSequence()]);
+			await Promise.all([unloadRes, progSequence()]);
 
 			setSelectedLocation({
 				...location,

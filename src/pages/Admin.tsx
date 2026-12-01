@@ -246,7 +246,7 @@ function Admin() {
 	const [unloadInProgress, setUnloadInProgress] = useState(false);
 	const [unloadMessage, setUnloadMessage] = useState("");
 	const [unloadError, setUnloadError] = useState<string | null>(null);
-	const [unloadCompleted, setUnloadCompleted] = useState(false);
+	const [, setUnloadCompleted] = useState(false);
 
 	// User list
 	const [userListData, setUserListData] = useState<UserList[]>([]);
@@ -522,10 +522,8 @@ function Admin() {
 		if (!selectedUser || editUserInProgress) return;
 
 		const updatedUser: {
-			id: number;
 			first_name: string;
 			last_name: string;
-			username: string;
 			role: string;
 			is_active: boolean;
 			password?: string;
@@ -565,7 +563,7 @@ function Admin() {
 			}
 
 			if (!updateUserReq.ok) {
-				console.log("User update failed: ". updateUserReq.status, updateUserRes)
+				console.log("User update failed: ", updateUserReq.status, updateUserRes)
 				setCellError(updateUserRes.error||updateUserRes.message||"Failed to update user");
 				return;
 			}
@@ -1035,7 +1033,7 @@ function Admin() {
 				return unloadData;
 			});
 
-			const [data] = await Promise.all([unloadRes, progSequence()]);
+			await Promise.all([unloadRes, progSequence()]);
 
 			// Update the selected location after successful unload
 			setCellDetails({

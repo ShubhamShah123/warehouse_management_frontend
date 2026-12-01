@@ -164,7 +164,6 @@ The primary relationships are:
 
 The StockOperation model preserves the history of inventory movements, while the Pallet model represents the current inventory state.
 
-The Shuttle model is not directly associated with individual pallets or stock-operation records.
 
 ![Warehouse Management System ERD](warehouse_management_ERD.png)
 
